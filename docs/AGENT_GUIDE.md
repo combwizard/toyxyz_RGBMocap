@@ -934,7 +934,10 @@ source stance width scales with the target leg length.
 the owned export staging directory. The rig-only path emits an explicit FBX
 `BindPose` record. Preserve the stock rest transforms in both output modes,
 including a unit-scale root and centimetre bone offsets. Match the elbow and wrist
-directions from source joint positions. Calibrate palm and finger axes from
+directions from source joint positions. The tracked skeletons' collarbones rest
+about 30 degrees higher than the mannequin's, so `_collar_drop` lowers them by
+a constant from both rest poses, applied in the chest's space. Arm directions
+stay as tracked and the hands follow the shoulders. Calibrate palm and finger axes from
 both rigs' geometry, including the source's registered terminal tip offsets.
 Test Manny and Quinn against Epic's existing `SK_Mannequin`. Compare the
 evaluated elbow plane, palm and all digit directions to the source alongside

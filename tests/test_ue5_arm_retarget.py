@@ -5,7 +5,8 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 from mocap.ue5_reference import load_profiles
-from mocap.ue5_retarget import ARM, FINGERS, SOURCE_TO_UNREAL, _arm_targets, _apply, _palm, _unit, _world, retarget
+from mocap.ue5_retarget import (ARM, COLLAR_SETTLE, FINGERS, SOURCE_TO_UNREAL, _arm_targets, _apply, _elevation,
+                                _palm, _unit, _world, retarget)
 
 
 class MannequinArmTests(unittest.TestCase):
@@ -64,6 +65,95 @@ class MannequinArmTests(unittest.TestCase):
 
     def test_right_bent_and_extended_arm_and_fingers(self):
         self.check_arm('r', -1.)
+
+
+class MannequinCollarTests(unittest.TestCase):
+    """The source is a T-pose whose collars rise 20 degrees, as on SMPL bodies."""
+    raised = {'Left': 20., 'Right': 24.}
+
+    def bake(self, profile, collar_lift=(0., 0.), chest=np.eye(3), arm_drop=0.):
+        target = load_profiles()[profile]
+        stock, _ = _world(target)
+        tk = target.indices
+        mapping = {'Hips':'pelvis', 'Spine':'spine_01', 'Spine1':'spine_03', 'Spine2':'spine_05',
+                   'Neck':'neck_01', 'Head':'head'}
+        for prefix, side in (('Left', 'l'), ('Right', 'r')):
+            mapping.update({prefix+s:b+'_'+side for s, b in zip(
+                ('Shoulder', 'Arm', 'ForeArm', 'Hand', 'UpLeg', 'Leg', 'Foot', 'ToeBase'),
+                (*ARM, 'thigh', 'calf', 'foot', 'ball'))})
+        names = tuple(mapping)
+        sk = {name:i for i, name in enumerate(names)}
+        rest = stock[[tk[bone] for bone in mapping.values()]].copy()
+        pose = rest.copy()
+        pivot = rest[sk['Spine2']]
+        rotations = np.broadcast_to(np.eye(3), (len(names), 3, 3)).copy()
+        # Build in Unreal axes; the positive rotation sense differs per side.
+        for (prefix, side), lift in zip((('Left', 'l'), ('Right', 'r')), collar_lift):
+            chain = [sk[prefix+part] for part in ('Shoulder', 'Arm', 'ForeArm', 'Hand')]
+            lengths = np.linalg.norm(np.diff(rest[chain], axis=0), axis=-1)
+            outward = np.sign(rest[chain[1], 0] - rest[chain[0], 0])
+
+            def ray(degrees):
+                angle = np.radians(degrees)
+                return np.array([outward*np.cos(angle), 0., np.sin(angle)])
+
+            def turn(degrees):
+                return Rotation.from_rotvec([0., -outward*np.radians(degrees), 0.]).as_matrix()
+
+            for body, extra, drop in ((rest, 0., 0.), (pose, lift, arm_drop)):
+                steps = [ray(self.raised[prefix]+extra), ray(-drop), ray(-drop)]
+                for a, b, length, step in zip(chain, chain[1:], lengths, steps):
+                    body[b] = body[a] + length*step
+            for joint, degrees in zip(chain, (lift, -arm_drop, -arm_drop, -arm_drop)):
+                rotations[joint] = chest @ turn(degrees)
+            for joint in chain:
+                pose[joint] = pivot + chest @ (pose[joint]-pivot)
+        for name in ('Spine2', 'Neck', 'Head'):
+            rotations[sk[name]] = chest
+        to_source = SOURCE_TO_UNREAL.T
+        local_p, local_r = retarget(
+            names, rest @ to_source.T / 100., np.broadcast_to(np.eye(3), (len(names), 3, 3)),
+            np.repeat(pose[None], 2, axis=0) @ to_source.T / 100.,
+            np.repeat((to_source @ rotations @ to_source.T)[None], 2, axis=0), target)
+        world_p, world_r = local_p.copy(), local_r.copy()
+        for joint, parent in enumerate(target.parents):
+            if parent >= 0:
+                world_p[:, joint] = world_p[:, parent] + _apply(world_r[:, parent], local_p[:, joint])
+                world_r[:, joint] = world_r[:, parent] @ local_r[:, joint]
+        result = []
+        for prefix, side in (('Left', 'l'), ('Right', 'r')):
+            joints = [tk[bone+'_'+side] for bone in ARM]
+            source = [sk[prefix+part] for part in ('Shoulder', 'Arm', 'ForeArm', 'Hand')]
+            collar = (world_p[0, joints[1]] - world_p[0, joints[0]]) @ chest
+            stock_collar = stock[joints[1]] - stock[joints[0]]
+            stock_arm = stock[joints[2]] - stock[joints[1]]
+            result.append((np.degrees(_elevation(collar)), np.degrees(_elevation(stock_collar)),
+                           np.degrees(_elevation(stock_arm)),
+                           _unit(np.diff(world_p[0, joints[1:]], axis=0)), _unit(np.diff(pose[source[1:]], axis=0))))
+        return result
+
+    def test_relaxed_collars_return_to_the_stock_slope(self):
+        for profile in ('manny', 'quinn'):
+            with self.subTest(profile=profile):
+                for actual, stock, arm, _, _ in self.bake(profile):
+                    self.assertAlmostEqual(actual, stock + COLLAR_SETTLE * -arm, places=4)
+                for actual, stock, arm, _, _ in self.bake(profile, (COLLAR_SETTLE*-55.,)*2, arm_drop=55.):
+                    self.assertAlmostEqual(actual, stock, delta=.3)
+
+    def test_tracked_shrugs_survive_per_side(self):
+        rested = self.bake('manny')
+        moved = self.bake('manny', (18., -7.))
+        for before, after, lift in zip(rested, moved, (18., -7.)):
+            self.assertAlmostEqual(after[0] - before[0], lift, places=4)
+
+    def test_correction_follows_the_chest_and_keeps_arm_directions(self):
+        upright = self.bake('manny', (9., 4.), arm_drop=40.)
+        chest = Rotation.from_euler('zyx', [70., 25., -30.], degrees=True).as_matrix()
+        leaning = self.bake('manny', (9., 4.), chest, arm_drop=40.)
+        for before, after in zip(upright, leaning):
+            self.assertAlmostEqual(before[0], after[0], places=4)
+            for result in (before, after):
+                np.testing.assert_allclose(result[3], result[4], atol=1e-6)
 
 
 class MannequinLegTests(unittest.TestCase):

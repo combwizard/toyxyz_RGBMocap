@@ -12,6 +12,9 @@ TARGET_SPINE = tuple(f'spine_{index:02}' for index in range(1, 6))
 TARGET_NECK = ('neck_01', 'neck_02', 'head')
 LEG = ('thigh', 'calf', 'foot', 'ball')
 ARM = ('clavicle', 'upperarm', 'lowerarm', 'hand')
+# Collars settle slightly as the arms lower from a T-pose towards an A-pose.
+# Measured on tracked SMPL-X motion: about 3 degrees of collar for 55 of arm.
+COLLAR_SETTLE = .06
 # Native capture is in right-handed Y-up metres. Mirror into Unreal's LH, Z-up
 # centimetres, then match the rigs' horizontal hip directions.
 SOURCE_TO_UNREAL = np.array([[1., 0., 0.], [0., 0., 1.], [0., 1., 0.]])
@@ -127,6 +130,25 @@ def _align_elbow(delta, rest_forward, rest_plane, forward, plane, confidence):
     turn = np.arctan2(np.sum(np.cross(normal, plane) * axis, axis=-1),
                       np.sum(normal * plane, axis=-1))
     return Rotation.from_rotvec(axis * (turn * confidence)[:, None]).as_matrix() @ delta
+
+
+def _elevation(vector):
+    return np.arctan2(vector[..., 2], np.linalg.norm(vector[..., :2], axis=-1))
+
+
+def _collar_drop(source_rest, reference_p, source_arm, arm):
+    """Angle between the two rigs' relaxed collars, from their rest poses only."""
+    source_collar, source_upper = np.diff(source_rest[list(source_arm[:3])], axis=0)
+    target_collar, target_upper = np.diff(reference_p[list(arm[:3])], axis=0)
+    gap = _elevation(source_collar) - _elevation(target_collar)
+    settle = COLLAR_SETTLE * (_elevation(source_upper) - _elevation(target_upper))
+    return gap - settle
+
+
+def _lower_collar(direction, chest, drop):
+    """World rotation that lowers a collar by a constant angle relative to the chest."""
+    axis = _unit(np.cross(direction, chest[..., 2]))
+    return Rotation.from_rotvec(axis * -drop).as_matrix()
 
 
 def _arm_targets(source, target, source_rest, points, reference_p, reference_r,
@@ -266,6 +288,14 @@ def retarget(source_names, rest_positions, rest_rotations, positions, rotations,
     for prefix, side in SIDES:
         desired.update(_arm_targets(sk, tk, src_rest, src_p, ref_p, ref_r,
                                     deltas, rest_tips, prefix, side))
+        # The source collars rise towards the shoulders at rest while the stock
+        # rigs' slope down. Copying the direction alone leaves a constant shrug.
+        # Arm directions stay as tracked, so the hands follow the shoulders.
+        source_bones = [sk[prefix + part] for part in source_arm]
+        bones = [tk[part + '_' + side] for part in ARM]
+        drop = _collar_drop(src_rest, ref_p, source_bones, bones)
+        tracked = src_p[:, source_bones[1]] - src_p[:, source_bones[0]]
+        desired[bones[0]] = _lower_collar(tracked, deltas[:, source_spine[-1]], drop) @ desired[bones[0]]
 
     planar = ratio*(src_p[:,sk['Hips'],:2]-src_p[0,sk['Hips'],:2])
     center = ratio*src_p[0,sk['Hips'],:2]

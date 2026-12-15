@@ -472,6 +472,20 @@ in the second take.
 See the [Unreal receiver validation](../unreal_plugin/RGBMoCapMetaHuman/VALIDATION.md#050-mannequin-and-mixed-targets)
 for Manny and Quinn, mixed MetaHuman face streaming and the UE 5.7.4 Win64 ZIP.
 
+## UE5 Mannequin collarbone slope (2026-12-15)
+
+- Exported one 366-frame ExMR take to Manny before and after the change and
+  imported both animations onto `SK_Mannequin` in Unreal Engine 5.9 with
+  Interchange. The median collarbone slope went from 18.3 and 23.6 degrees
+  above horizontal (left, right) to 8.9 and 4.5 degrees below. The stock rest
+  slope is 8.8 degrees below.
+- The collarbones turned by 27.6 and 28.4 degrees. Root, pelvis, upper spine,
+  head, ankle and ball positions did not move. Arm and hand directions stayed
+  within 0.01 degrees. The hands dropped by a median of 8.3 and 8.5 cm.
+- Added regression tests for relaxed collarbones on Manny and Quinn, tracked
+  shrugs and a leaning chest. Quinn and GEM-X Native77 exports were not checked
+  in Unreal.
+
 ## UE5 Mannequin bind pose and foot spacing (2026-11-20)
 
 - Reimported rig-only and skinned FBXs for a 120-frame sample in Blender.

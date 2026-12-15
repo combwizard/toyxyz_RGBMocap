@@ -1685,7 +1685,9 @@ Both rig-only and skinned FBXs store the stock mannequin bind pose and keep
 the take's frame rate and frame count. The A/T rest pose and leading frame
 controls are available under **Generic / Blender**. Re-export any older
 Manny or Quinn FBX that imported with an animation frame as its rest pose
-or with incorrect foot spacing.
+or with incorrect foot spacing. Also re-export older files whose shoulders
+look shrugged: the export now lowers the collarbones to the mannequin's own
+resting slope, so the arms and hands sit lower with them.
 
 The bundled Simple meshes are derived from the Unreal Engine 5.7.4 Third Person
 template. [Epic asset notice](../third_party/ue5_mannequin/NOTICE.md)
