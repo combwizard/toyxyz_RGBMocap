@@ -472,6 +472,21 @@ in the second take.
 See the [Unreal receiver validation](../unreal_plugin/RGBMoCapMetaHuman/VALIDATION.md#050-mannequin-and-mixed-targets)
 for Manny and Quinn, mixed MetaHuman face streaming and the UE 5.7.4 Win64 ZIP.
 
+## UE5 Mannequin finger roll and spacing (2026-12-15)
+
+- Exported one 366-frame ExMR take to Manny before and after the change. The
+  right little finger's second joint had rolled by a median of 38 degrees about
+  its own length, and the left by 21. All finger joints past the knuckles now
+  have none. The roll and sideways bend of those joints, added up over one hand,
+  went from a median of 153 to 55 degrees (right) and 118 to 51 (left).
+- The closest distance between the middle and ring finger centre lines went from
+  a median of 1.24 to 1.75 cm (right) and 1.17 to 1.74 cm (left). The stock
+  mesh's fingers are 1.7 to 2.0 cm wide. Spacing turned a finger by at most 6.8
+  degrees, and by a median of 2.4 degrees or less.
+- Compared skinned renders of eight frames of the right hand before and after.
+- Added regression tests for tracked roll and crowded fingers on Manny and Quinn,
+  both hands. Quinn and GEM-X Native77 exports were not checked on real takes.
+
 ## UE5 Mannequin collarbone slope (2026-12-15)
 
 - Exported one 366-frame ExMR take to Manny before and after the change and

@@ -5,7 +5,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 from mocap.ue5_reference import load_profiles
-from mocap.ue5_retarget import (ARM, COLLAR_SETTLE, FINGERS, SOURCE_TO_UNREAL, _arm_targets, _apply, _elevation,
+from mocap.ue5_retarget import (ARM, COLLAR_SETTLE, FINGER_WIDTH, FINGERS, SOURCE_TO_UNREAL, _arm_targets, _apply, _elevation,
                                 _palm, _unit, _world, retarget)
 
 
@@ -25,7 +25,7 @@ class MannequinArmTests(unittest.TestCase):
         for digit in range(5):
             first = 4 + digit * 3
             for segment in range(3):
-                spread = 4. - digit * 1.6
+                spread = 5. - digit * 2.2  # Wider than FINGER_WIDTH, so nothing is pushed apart.
                 source_p[first + segment] = source_p[3] + [8 + 3*segment, spread, 0]
                 target_p[first + segment] = target_p[3] + [6 + 2*segment, 0, spread]
         source_p[:, 0] *= sign
@@ -65,6 +65,95 @@ class MannequinArmTests(unittest.TestCase):
 
     def test_right_bent_and_extended_arm_and_fingers(self):
         self.check_arm('r', -1.)
+
+
+class MannequinFingerTests(unittest.TestCase):
+    """The source is the stock hand itself, so any change in the result is the retarget's."""
+
+    def bake(self, profile, side, curl, roll=None, lean=None):
+        """Curl, roll (per finger and joint) and lean towards the index finger, in degrees."""
+        rig = load_profiles()[profile]
+        rest, rest_r = _world(rig)
+        target = rig.indices
+        prefix = 'Left' if side == 'l' else 'Right'
+        mapping = {prefix + part: bone + '_' + side for part, bone in zip(('Shoulder', 'Arm', 'ForeArm', 'Hand'), ARM)}
+        mapping.update({f'{prefix}Hand{digit}{k}': f'{digit.lower()}_{k:02}_{side}'
+                        for digit in FINGERS for k in range(1, 4)})
+        source = {name: index for index, name in enumerate(mapping)}
+        source_rest = rest[[target[bone] for bone in mapping.values()]]
+        motion = np.broadcast_to(np.eye(3), (len(curl), len(source), 3, 3)).copy()
+        points = np.broadcast_to(source_rest, (len(curl), *source_rest.shape)).copy()
+        tips = np.zeros_like(source_rest)
+        palm = _palm(source_rest, 3, tuple(source[f'{prefix}Hand{digit}1'] for digit in ('Index', 'Middle', 'Pinky')))
+        sign = np.sign(_unit(source_rest[source[prefix + 'HandMiddle2']] - source_rest[source[prefix + 'HandMiddle1']])
+                       @ palm[:, 2])
+        for digit in FINGERS:
+            joints = [source[f'{prefix}Hand{digit}{k}'] for k in range(1, 4)]
+            tip = rest_r[target[f'{digit.lower()}_03_{side}'], :, 0].copy()
+            tip *= np.sign(tip @ (source_rest[joints[2]] - source_rest[joints[1]]))
+            tips[joints[2]] = 2. * tip
+            segments = [*np.diff(source_rest[joints], axis=0), tips[joints[2]]]
+            parent = motion[:, 3]
+            for k, joint in enumerate(joints):
+                bend = Rotation.from_rotvec(np.outer(np.radians(curl) * -sign, palm[:, 1])).as_matrix()
+                twist = Rotation.from_rotvec(np.radians((roll or {}).get((digit, k + 1), 0.)) * _unit(segments[k]))
+                side_step = np.eye(3)
+                if k == 0 and lean:
+                    axis = _unit(np.cross(segments[0], palm[:, 1]))
+                    side_step = Rotation.from_rotvec(np.radians(lean.get(digit, 0.)) * axis).as_matrix()
+                motion[:, joint] = parent = parent @ bend @ side_step @ twist.as_matrix()
+                if k < 2:
+                    points[:, joints[k + 1]] = points[:, joint] + _apply(motion[:, joint], segments[k])
+        result = _arm_targets(source, target, source_rest, points, rest, rest_r, motion, tips, prefix, side)
+        lines, wanted, rolls = {}, {}, {}
+        for digit in FINGERS:
+            joints = [source[f'{prefix}Hand{digit}{k}'] for k in range(1, 4)]
+            bones = [target[f'{digit.lower()}_{k:02}_{side}'] for k in range(1, 4)]
+            segments = [*np.diff(source_rest[joints], axis=0), tips[joints[2]]]
+            line = [points[:, joints[0]]]
+            parent = result[target['hand_' + side]]
+            for k, (bone, segment) in enumerate(zip(bones, segments), 1):
+                line.append(line[-1] + _apply(result[bone], segment))
+                local = np.swapaxes(parent, -1, -2) @ result[bone]
+                quaternion = Rotation.from_matrix(local).as_quat()
+                rolls[digit, k] = np.degrees(2. * np.arctan2(quaternion[:, :3] @ _unit(segment), quaternion[:, 3]))
+                wanted[digit, k] = (_apply(result[bone], _unit(segment)), _unit(_apply(motion[:, joints[k - 1]], segment)))
+                parent = result[bone]
+            lines[digit] = np.stack(line, axis=1)
+        return lines, wanted, rolls
+
+    @staticmethod
+    def closest(a, b):
+        steps = np.linspace(0., 1., 25)[:, None]
+        a, b = (np.concatenate([line[:, None, k] + steps * (line[:, None, k + 1] - line[:, None, k])
+                                for k in (1, 2)], axis=1) for line in (a, b))
+        return np.linalg.norm(a[:, :, None] - b[:, None], axis=-1).min(axis=(1, 2))
+
+    def test_tracked_finger_roll_is_dropped_and_directions_stay(self):
+        roll = {('Pinky', 1): 25., ('Pinky', 2): -42., ('Pinky', 3): 12., ('Ring', 2): 10., ('Index', 1): -15.,
+                ('Thumb', 1): 20., ('Thumb', 2): -18.}
+        for profile in ('manny', 'quinn'):
+            for side in ('l', 'r'):
+                with self.subTest(profile=profile, side=side):
+                    _, wanted, rolls = self.bake(profile, side, [0., 12., 25.], roll)
+                    for key, (actual, tracked) in wanted.items():
+                        np.testing.assert_allclose(actual, tracked, atol=1e-6, err_msg=str(key))
+                        if key != ('Thumb', 1):
+                            np.testing.assert_allclose(rolls[key], 0., atol=1e-4, err_msg=str(key))
+                    self.assertAlmostEqual(rolls['Thumb', 1][0], 20., places=3)
+
+    def test_crowded_fingers_are_held_apart(self):
+        lean = {'Middle': -9., 'Ring': 9.}
+        for profile in ('manny', 'quinn'):
+            for side in ('l', 'r'):
+                with self.subTest(profile=profile, side=side):
+                    lines, wanted, _ = self.bake(profile, side, np.linspace(0., 35., 8), lean=lean)
+                    self.assertGreater(self.closest(lines['Middle'], lines['Ring']).min(), FINGER_WIDTH - .12)
+                    self.assertGreater(self.closest(lines['Index'], lines['Middle']).min(), FINGER_WIDTH - .12)
+                    self.assertGreater(self.closest(lines['Ring'], lines['Pinky']).min(), FINGER_WIDTH - .12)
+                    for (digit, _), (actual, tracked) in wanted.items():
+                        turn = np.degrees(np.arccos(np.clip(np.sum(actual * tracked, axis=-1), -1., 1.)))
+                        self.assertLess(turn.max(), 1e-3 if digit == 'Thumb' else 12.)
 
 
 class MannequinCollarTests(unittest.TestCase):

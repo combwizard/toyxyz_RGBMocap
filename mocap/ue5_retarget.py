@@ -15,6 +15,10 @@ ARM = ('clavicle', 'upperarm', 'lowerarm', 'hand')
 # Collars settle slightly as the arms lower from a T-pose towards an A-pose.
 # Measured on tracked SMPL-X motion: about 3 degrees of collar for 55 of arm.
 COLLAR_SETTLE = .06
+# Closest two finger centre lines may come, in centimetres. The stock meshes'
+# fingers are 1.7 to 2.0 cm wide; the difference is soft contact.
+FINGER_WIDTH = 1.75
+FINGER_SPREAD_LIMIT = np.radians(20.)
 # Native capture is in right-handed Y-up metres. Mirror into Unreal's LH, Z-up
 # centimetres, then match the rigs' horizontal hip directions.
 SOURCE_TO_UNREAL = np.array([[1., 0., 0.], [0., 0., 1.], [0., 1., 0.]])
@@ -151,6 +155,47 @@ def _lower_collar(direction, chest, drop):
     return Rotation.from_rotvec(axis * -drop).as_matrix()
 
 
+def _finger_samples(points):
+    """Points along a (frames, 4, 3) knuckle-to-tip line, without the knuckle itself."""
+    steps = np.linspace(.25, 1., 4)[:, None]
+    return np.concatenate([points[:, None, k] + steps * (points[:, None, k + 1] - points[:, None, k])
+                           for k in range(3)], axis=1)
+
+
+def _spread_fingers(fingers, across, widths):
+    """Sideways knuckle turns that keep neighbouring fingers from sinking into each other.
+
+    `fingers` are (frames, 4, 3) knuckle-to-tip lines in order from the index finger,
+    `across` is the live palm direction towards the index finger. Each finger tilts as
+    a whole about its own knuckle, so its curl stays as tracked.
+    """
+    axes = [_unit(np.cross(line[:, 1] - line[:, 0], across)) for line in fingers]
+    angles = np.zeros((len(fingers), len(across)))
+    for _ in range(12):
+        lines = []
+        for line, axis, angle in zip(fingers, axes, angles):
+            turn = Rotation.from_rotvec(axis * angle[:, None]).as_matrix()
+            lines.append(line[:, :1] + _apply(turn[:, None], line - line[:, :1]))
+        samples = [_finger_samples(line) for line in lines]
+        # Sideways travel per radian of knuckle turn, at every sample.
+        levers = [np.einsum('fi,fsi->fs', np.cross(across, axis), points - line[:, :1])
+                  for axis, points, line in zip(axes, samples, lines)]
+        change = np.zeros_like(angles)
+        for k, width in enumerate(widths):
+            gap = samples[k][:, :, None] - samples[k + 1][:, None]
+            side = np.einsum('fi,fabi->fab', across, gap)
+            rest = np.maximum(np.sum(gap * gap, axis=-1) - side * side, 0.)
+            room = np.sqrt(np.maximum(width * width - rest, 0.))
+            # Fades out as fingers pass over each other, so crossing them stays continuous.
+            missing = np.where(side > 0., np.maximum(room - side, 0.), room * (1. - side / width))
+            lever = abs(levers[k])[:, :, None] + abs(levers[k + 1])[:, None]
+            turn = np.max(missing / np.maximum(lever, 1.), axis=(1, 2))
+            change[k] += turn
+            change[k + 1] -= turn
+        angles = np.clip(angles + .6 * change, -FINGER_SPREAD_LIMIT, FINGER_SPREAD_LIMIT)
+    return [Rotation.from_rotvec(axis * angle[:, None]).as_matrix() for axis, angle in zip(axes, angles)]
+
+
 def _arm_targets(source, target, source_rest, points, reference_p, reference_r,
                  deltas, rest_tips, prefix, side):
     source_arm = tuple(source[prefix + part] for part in ('Shoulder', 'Arm', 'ForeArm', 'Hand'))
@@ -184,6 +229,9 @@ def _arm_targets(source, target, source_rest, points, reference_p, reference_r,
 
     # Phalange axes are independent of the wrist roll and mirror differently
     # on each side. Calibrate every physical segment against its palm plane.
+    # The trackers guess how fingers roll about their own length. Only the thumb's
+    # base keeps that roll: fingers swing from the palm and bend from the joint before.
+    lines = {}
     for digit in FINGERS:
         source_digit = tuple(source.get(f'{prefix}Hand{digit}{i}') for i in range(1, 4))
         if None in source_digit:
@@ -202,7 +250,31 @@ def _arm_targets(source, target, source_rest, points, reference_p, reference_r,
             target_forward = target_directions[j] if j < 2 else target_tip
             source_frame = _direction_frame(source_forward, source_palm[:, 2])
             target_frame = _direction_frame(target_forward, target_palm[:, 2])
-            desired[dst] = deltas[:, src] @ source_frame @ target_frame.T
+            tracked_delta = deltas[:, src] @ source_frame @ target_frame.T
+            if digit == 'Thumb' and j == 0:
+                desired[dst] = tracked_delta
+                continue
+            parent = desired[target_digit[j - 1] if j else hand]
+            desired[dst] = _aim(_apply(parent, target_forward), _apply(tracked_delta, target_forward)) @ parent
+        if digit != 'Thumb':
+            lines[digit] = target_digit, (*target_directions, target_tip * np.linalg.norm(target_directions[-1]))
+
+    if len(lines) == 4:
+        posed, stock = [], []
+        for bones, segments in lines.values():
+            origin = reference_p[bones[0]] - reference_p[hand]
+            joints = [_apply(desired[hand], origin)]
+            for bone, segment in zip(bones, segments):
+                joints.append(joints[-1] + _apply(desired[bone], segment))
+            posed.append(np.stack(joints, axis=1))
+            stock.append(_finger_samples(np.cumsum([origin, *segments], axis=0)[None])[0])
+        # Never ask for more room than the mannequin's own relaxed hand has.
+        widths = [min(FINGER_WIDTH, np.linalg.norm(a[:, None] - b[None], axis=-1).min())
+                  for a, b in zip(stock, stock[1:])]
+        turns = _spread_fingers(posed, live_palm[:, :, 1], widths)
+        for (bones, _), turn in zip(lines.values(), turns):
+            for bone in bones:
+                desired[bone] = turn @ desired[bone]
 
     # Distribute wrist pronation over the stock forearm twist bones.
     axis = _unit(tracked[:, 2])

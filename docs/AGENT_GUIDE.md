@@ -939,6 +939,11 @@ about 30 degrees higher than the mannequin's, so `_collar_drop` lowers them by
 a constant from both rest poses, applied in the chest's space. Arm directions
 stay as tracked and the hands follow the shoulders. Calibrate palm and finger axes from
 both rigs' geometry, including the source's registered terminal tip offsets.
+Trackers guess how fingers roll about their own length, so only the thumb's base
+keeps its tracked roll. Every other finger joint is a swing from the palm or the
+joint before it. The mannequin's knuckles sit closer together than the source's,
+so `_spread_fingers` turns whole fingers sideways at the knuckle until neighbours
+are `FINGER_WIDTH` apart. It leaves hands with enough room untouched.
 Test Manny and Quinn against Epic's existing `SK_Mannequin`. Compare the
 evaluated elbow plane, palm and all digit directions to the source alongside
 timing, scale and skeleton-asset preservation. With the skin enabled, verify
