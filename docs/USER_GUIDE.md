@@ -1690,6 +1690,8 @@ look shrugged: the export now lowers the collarbones to the mannequin's own
 resting slope, so the arms and hands sit lower with them. Re-export takes whose
 fingers look twisted or sunk into each other: the export now removes the roll
 that tracking adds along each finger and keeps neighbouring fingers apart.
+Re-export takes that look bow-legged: the export now puts the knees in line with
+the mannequin's own legs.
 
 The bundled Simple meshes are derived from the Unreal Engine 5.7.4 Third Person
 template. [Epic asset notice](../third_party/ue5_mannequin/NOTICE.md)

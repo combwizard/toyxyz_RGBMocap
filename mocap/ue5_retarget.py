@@ -155,6 +155,15 @@ def _lower_collar(direction, chest, drop):
     return Rotation.from_rotvec(axis * -drop).as_matrix()
 
 
+def _knee_bow(rest, leg, other_hip):
+    """How far a resting knee sits outside its hip-ankle line, and that outward direction."""
+    hip, knee, ankle = rest[list(leg[:3])]
+    axis = _unit(ankle - hip)
+    outward = hip - rest[other_hip]
+    outward = _unit(outward - (outward @ axis) * axis)
+    return (knee - hip) @ outward, outward
+
+
 def _finger_samples(points):
     """Points along a (frames, 4, 3) knuckle-to-tip line, without the knuckle itself."""
     steps = np.linspace(.25, 1., 4)[:, None]
@@ -342,6 +351,15 @@ def retarget(source_names, rest_positions, rest_rotations, positions, rotations,
     if source_span <= 1e-8 or min(map(np.min,leg_lengths)) < 1.:
         raise ValueError('Invalid leg lengths for the UE5 mannequin retarget.')
     ratio = np.mean([np.sum(lengths) for lengths in leg_lengths])/source_span
+
+    # SMPL knees rest centimetres outside the hip-ankle line while the body's legs
+    # look straight, so copied joints come out bow-legged. Carry the stock rig's own
+    # knee line on the moving thigh instead. The shift is along the knee's hinge:
+    # flexion, hips and ankles stay as tracked.
+    for (src,dst),(other_src,other_dst) in zip(legs,reversed(legs)):
+        source_bow,outward = _knee_bow(src_rest,src,other_src[0])
+        target_bow,_ = _knee_bow(ref_p,dst,other_dst[0])
+        src_p[:,src[1]] += _apply(deltas[:,src[0]],outward*(target_bow/ratio-source_bow))
 
     desired = {tk['pelvis']:deltas[:,sk['Hips']]}
     desired.update(_chain(deltas,src_rest,ref_p,list(source_spine),

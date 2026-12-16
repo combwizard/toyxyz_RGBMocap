@@ -944,6 +944,11 @@ keeps its tracked roll. Every other finger joint is a swing from the palm or the
 joint before it. The mannequin's knuckles sit closer together than the source's,
 so `_spread_fingers` turns whole fingers sideways at the knuckle until neighbours
 are `FINGER_WIDTH` apart. It leaves hands with enough room untouched.
+SMPL knee joints rest 3 to 5 cm outside the hip-ankle line while the leg surface is
+straight, so copied joints give the mannequin bow legs. Before the leg solve,
+`_knee_bow` measures that offset in both rest poses and the difference moves the
+tracked knee sideways in the thigh's space. Knee flexion, hips and ankles stay as
+tracked, and so does a real bow or knock-knee.
 Test Manny and Quinn against Epic's existing `SK_Mannequin`. Compare the
 evaluated elbow plane, palm and all digit directions to the source alongside
 timing, scale and skeleton-asset preservation. With the skin enabled, verify

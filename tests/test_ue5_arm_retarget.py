@@ -245,6 +245,82 @@ class MannequinCollarTests(unittest.TestCase):
                 np.testing.assert_allclose(result[3], result[4], atol=1e-6)
 
 
+class MannequinKneeTests(unittest.TestCase):
+    """The source is the stock rig with its knee joints moved sideways, as on SMPL bodies."""
+
+    def bake(self, profile, bow, flex=0., splay=0., knock=0., body=np.eye(3)):
+        """Outward knee offset per side in cm; knee flexion, hip splay and real knock-knee in degrees."""
+        target = load_profiles()[profile]
+        stock, _ = _world(target)
+        tk = target.indices
+        mapping = {'Hips':'pelvis', 'Spine':'spine_01', 'Spine1':'spine_03', 'Spine2':'spine_05',
+                   'Neck':'neck_01', 'Head':'head'}
+        parts = ('UpLeg', 'Leg', 'Foot', 'ToeBase')
+        for prefix, side in (('Left', 'l'), ('Right', 'r')):
+            mapping.update({prefix+s:b+'_'+side for s, b in zip(
+                ('Shoulder', 'Arm', 'ForeArm', 'Hand', *parts), (*ARM, 'thigh', 'calf', 'foot', 'ball'))})
+        names = tuple(mapping)
+        sk = {name:i for i, name in enumerate(names)}
+        rest = stock[[tk[bone] for bone in mapping.values()]].copy()
+        pivot = rest[sk['Hips']].copy()
+        rotations = np.broadcast_to(body, (len(names), 3, 3)).copy()
+        truth = pivot + (rest - pivot) @ body.T
+        pose = truth.copy()
+        for prefix, amount in zip(('Left', 'Right'), bow):
+            hip, knee, ankle, toe = (sk[prefix+part] for part in parts)
+            sign = np.sign(rest[hip, 0] - pivot[0])
+            axis = _unit(rest[ankle] - rest[hip])
+            outward = _unit(np.array([sign, 0., 0.]) - sign*axis[0]*axis)
+            thigh = body @ Rotation.from_euler('y', -sign*splay, degrees=True).as_matrix()
+            # Swing the foot back about the sideways axis; knock-knee turns it outwards.
+            shin = thigh @ Rotation.from_rotvec(np.radians(-flex)*np.array([1., 0., 0.])).as_matrix() \
+                @ Rotation.from_euler('y', -sign*knock, degrees=True).as_matrix()
+            truth[knee] = truth[hip] + thigh @ (rest[knee] - rest[hip])
+            truth[ankle] = truth[knee] + shin @ (rest[ankle] - rest[knee])
+            truth[toe] = truth[ankle] + shin @ (rest[toe] - rest[ankle])
+            pose[[hip, knee, ankle, toe]] = truth[[hip, knee, ankle, toe]]
+            pose[knee] += thigh @ (outward*amount)
+            rest[knee] += outward*amount
+            rotations[hip], rotations[knee], rotations[ankle], rotations[toe] = thigh, shin, shin, shin
+        back = SOURCE_TO_UNREAL.T
+        local_p, local_r = retarget(
+            names, rest @ back.T / 100., np.broadcast_to(np.eye(3), (len(names), 3, 3)),
+            np.repeat(pose[None], 2, axis=0) @ back.T / 100.,
+            np.repeat((back @ rotations @ back.T)[None], 2, axis=0), target)
+        world_p, world_r = local_p.copy(), local_r.copy()
+        for joint, parent in enumerate(target.parents):
+            if parent >= 0:
+                world_p[:, joint] = world_p[:, parent] + _apply(world_r[:, parent], local_p[:, joint])
+                world_r[:, joint] = world_r[:, parent] @ local_r[:, joint]
+        # Compare leg shapes from each hip, so the rig's overall scale and placement do not matter.
+        result = []
+        for prefix, side in (('Left', 'l'), ('Right', 'r')):
+            hip, knee, ankle = (sk[prefix+part] for part in parts[:3])
+            actual = world_p[0, [tk[bone+'_'+side] for bone in ('thigh', 'calf', 'foot')]]
+            result.append((np.diff(actual, axis=0), np.diff(truth[[hip, knee, ankle]], axis=0)))
+        return result
+
+    def check(self, **pose):
+        for profile in ('manny', 'quinn'):
+            for bow in ((0., 0.), (5., 3.), (-2., 4.)):
+                with self.subTest(profile=profile, bow=bow, **{k:v for k, v in pose.items() if k != 'body'}):
+                    for actual, truth in self.bake(profile, bow, **pose):
+                        turned = np.degrees(np.arccos(np.clip(np.sum(_unit(actual)*_unit(truth), axis=-1), -1., 1.)))
+                        self.assertLess(turned.max(), .8)
+
+    def test_outset_source_knees_do_not_bow_the_legs(self):
+        self.check(flex=15.)
+
+    def test_bent_and_splayed_legs_keep_their_shape(self):
+        self.check(flex=70., splay=20.)
+
+    def test_tracked_knock_knees_survive(self):
+        self.check(flex=20., knock=6.)
+
+    def test_correction_follows_the_body(self):
+        self.check(flex=35., splay=8., body=Rotation.from_euler('zyx', [110., 15., -25.], degrees=True).as_matrix())
+
+
 class MannequinLegTests(unittest.TestCase):
     def test_bake_preserves_the_scaled_horizontal_ankle_spacing(self):
         target = load_profiles()['quinn']

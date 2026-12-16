@@ -472,6 +472,26 @@ in the second take.
 See the [Unreal receiver validation](../unreal_plugin/RGBMoCapMetaHuman/VALIDATION.md#050-mannequin-and-mixed-targets)
 for Manny and Quinn, mixed MetaHuman face streaming and the UE 5.7.4 Win64 ZIP.
 
+## UE5 Mannequin knee alignment (2026-12-16)
+
+- ExMR's SMPL-X body rests with its knee joints about 5.2 cm (left) and 3.3 cm
+  (right) outside the hip-ankle line, though the surface of its legs is straight
+  there. Manny's rest knees are 0.3 cm outside and Quinn's 0.1 cm.
+- Compared the leg surfaces of the tracked body and Manny on seven ExMR takes
+  before and after the change. On the four standing and walking takes the knee
+  sat a median of 1.9 to 4.3 cm outside the thigh-ankle line and now sits 0.0 to
+  1.4 cm outside. The tracked bodies are between 0.4 cm inside and 1.2 cm outside.
+- Takes with deeply bent knees gain less. In two seated takes the left knee went
+  from 0.6 and 1.1 cm outside the tracked one to 2.0 and 1.5 cm inside it.
+- The pelvis, feet and every joint above the legs did not move, and the median
+  knee bend did not change.
+- Exported one 366-frame take to Manny and Quinn and read the files back in
+  Blender. On Manny the knee joint's median offset went from 5.8 to 2.4 cm (left)
+  and 2.8 to 1.6 cm (right).
+- Added regression tests for offset rest knees on Manny and Quinn, both legs:
+  straight, bent and splayed, with real knock-knees and with a turned body.
+  FlowHMR and GEM-X Native77 takes and the Unreal import were not checked.
+
 ## UE5 Mannequin finger roll and spacing (2026-12-15)
 
 - Exported one 366-frame ExMR take to Manny before and after the change. The
