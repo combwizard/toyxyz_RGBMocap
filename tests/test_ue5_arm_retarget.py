@@ -6,7 +6,7 @@ from scipy.spatial.transform import Rotation
 
 from mocap.ue5_reference import load_profiles
 from mocap.ue5_retarget import (ARM, COLLAR_SETTLE, FINGER_WIDTH, FINGERS, SOURCE_TO_UNREAL, _arm_targets, _apply, _elevation,
-                                _palm, _unit, _world, retarget)
+                                _level_toes, _palm, _unit, _world, retarget)
 
 
 class MannequinArmTests(unittest.TestCase):
@@ -319,6 +319,74 @@ class MannequinKneeTests(unittest.TestCase):
 
     def test_correction_follows_the_body(self):
         self.check(flex=35., splay=8., body=Rotation.from_euler('zyx', [110., 15., -25.], degrees=True).as_matrix())
+
+
+class MannequinToeTests(unittest.TestCase):
+    def level(self, toes, foot, height):
+        """Pitch of the toes afterwards, in degrees, for a foot turned 40 degrees sideways."""
+        def ray(pitch):
+            return Rotation.from_euler('xz', [pitch, 40.], degrees=True).as_matrix()[:, 1]
+        forward = ray(toes)[None]
+        after = _apply(_level_toes(forward, ray(foot)[None], np.array([float(height)])), forward)[0]
+        if abs(toes) < 85.:
+            np.testing.assert_allclose(np.degrees(np.arctan2(-after[0], after[1])), 40., atol=1e-6)
+        return np.degrees(np.arcsin(np.clip(after[2], -1., 1.)))
+
+    def test_planted_toes_are_level(self):
+        for toes, foot, height in ((-22., -38., 1.6), (14., -5., -1.2), (0., 0., 0.)):
+            self.assertAlmostEqual(self.level(toes, foot, height), 0., places=5)
+
+    def test_lifted_toes_stay_as_tracked(self):
+        for toes in (-80., -30., 25.):
+            self.assertAlmostEqual(self.level(toes, -30., 12.), toes, places=5)
+
+    def test_limit_eases_off_with_height(self):
+        pitches = [self.level(-40., -50., height) for height in np.arange(0., 9., .25)]
+        self.assertTrue(np.all(np.diff(pitches) <= 1e-6))
+        self.assertLess(np.abs(np.diff(pitches)).max(), 4.)
+        self.assertAlmostEqual(pitches[-1], -40., places=5)
+
+    def test_toes_do_not_bend_back_past_their_limit(self):
+        self.assertAlmostEqual(self.level(-60., -85., 0.), -20., places=5)
+        self.assertAlmostEqual(self.level(-10., -85., 0.), -10., places=5)
+
+    def test_bake_keeps_planted_toes_level_and_the_foot_as_tracked(self):
+        for profile in ('manny', 'quinn'):
+            target = load_profiles()[profile]
+            stock, stock_r = _world(target)
+            names = {'Hips':'pelvis', 'Spine':'spine_01', 'Spine1':'spine_03', 'Spine2':'spine_05',
+                     'Neck':'neck_01', 'Head':'head'}
+            for prefix, side in (('Left', 'l'), ('Right', 'r')):
+                pairs = zip(('Shoulder', 'Arm', 'ForeArm', 'Hand', 'UpLeg', 'Leg', 'Foot', 'ToeBase'),
+                            (*ARM, 'thigh', 'calf', 'foot', 'ball'))
+                names.update({prefix+source:bone+'_'+side for source, bone in pairs})
+            source = {name:i for i,name in enumerate(names)}
+            rest = stock[[target.indices[bone] for bone in names.values()]] @ SOURCE_TO_UNREAL / 100.
+            rotations = np.broadcast_to(np.eye(3), (2, len(rest), 3, 3)).copy()
+            pose = np.repeat(rest[None], 2, axis=0)
+            # Second frame: the left heel is up 35 degrees over a planted ball, the toes lag 20 behind.
+            across = _unit(rest[source['LeftUpLeg']] - rest[source['RightUpLeg']])
+            foot, ball = source['LeftFoot'], source['LeftToeBase']
+            candidates = [Rotation.from_rotvec(across * np.radians(sign * 35.)).as_matrix() for sign in (1., -1.)]
+            arm = rest[foot] - rest[ball]
+            sign = 1. if (candidates[0] @ arm)[1] > (candidates[1] @ arm)[1] else -1.
+            rotations[1, foot] = candidates[0] if sign > 0. else candidates[1]
+            rotations[1, ball] = Rotation.from_rotvec(across * np.radians(sign * 20.)).as_matrix()
+            pose[1, foot] = rest[ball] + rotations[1, foot] @ arm
+            # Lower the hips so the raised heel stays within reach.
+            pose[1, source['LeftUpLeg']] += [0., .01, 0.]
+            local_p, local_r = retarget(tuple(names), rest, np.broadcast_to(np.eye(3), (len(rest), 3, 3)),
+                                        pose, rotations, target)
+            world_r = local_r.copy()
+            for joint, parent in enumerate(target.parents):
+                if parent >= 0:
+                    world_r[:, joint] = world_r[:, parent] @ local_r[:, joint]
+            for side in 'lr':
+                a, b = target.indices['foot_'+side], target.indices['ball_'+side]
+                forward = (stock[b] - stock[a]) * [1., 1., 0.]
+                pitch = np.degrees(np.arcsin(_unit(_apply(world_r @ stock_r.swapaxes(-1, -2), forward))[:, :, 2]))
+                np.testing.assert_allclose(pitch[:, b], 0., atol=1e-4)
+                np.testing.assert_allclose(pitch[:, a], [0., -35. if side == 'l' else 0.], atol=.5)
 
 
 class MannequinLegTests(unittest.TestCase):

@@ -19,6 +19,11 @@ COLLAR_SETTLE = .06
 # fingers are 1.7 to 2.0 cm wide; the difference is soft contact.
 FINGER_WIDTH = 1.75
 FINGER_SPREAD_LIMIT = np.radians(20.)
+# Toes past the ball joint, in centimetres, how far a planted ball joint may float
+# above its resting height in a tracked take, and how far toes bend back.
+TOE_LENGTH = 7.
+PLANTED_HEIGHT = 2.
+TOE_BEND_LIMIT = np.radians(65.)
 # Native capture is in right-handed Y-up metres. Mirror into Unreal's LH, Z-up
 # centimetres, then match the rigs' horizontal hip directions.
 SOURCE_TO_UNREAL = np.array([[1., 0., 0.], [0., 0., 1.], [0., 1., 0.]])
@@ -162,6 +167,27 @@ def _knee_bow(rest, leg, other_hip):
     outward = hip - rest[other_hip]
     outward = _unit(outward - (outward @ axis) * axis)
     return (knee - hip) @ outward, outward
+
+
+def _level_toes(toes, foot, height):
+    """Turn that keeps toes from passing through, or curling off, the floor they stand on.
+
+    `toes` and `foot` are forward directions that are level when the sole is flat,
+    `height` the ball joint's height above its rest. The higher the ball, the more
+    freely the toes tilt; a ball more than a toe's length up leaves them as tracked.
+    """
+    free = np.arcsin(np.clip((height - PLANTED_HEIGHT) / TOE_LENGTH, 0., 1.))
+    toes, foot = _unit(toes), _unit(foot)
+    pitch = np.arcsin(np.clip(toes[:, 2], -1., 1.))
+    foot_pitch = np.arcsin(np.clip(foot[:, 2], -1., 1.))
+    lowest = np.minimum(-free, np.maximum(pitch, foot_pitch + TOE_BEND_LIMIT))
+    level = np.clip(pitch, lowest, free)
+    heading = toes * [1., 1., 0.]
+    heading = np.where(np.linalg.norm(heading, axis=-1)[:, None] > .05, heading, foot * [1., 1., 0.])
+    goal = _unit(heading, (0., 1., 0.)) * np.cos(level)[:, None]
+    goal[:, 2] = np.sin(level)
+    changed = abs(level - pitch) > 1e-9
+    return _aim(toes, np.where(changed[:, None], goal, toes))
 
 
 def _finger_samples(points):
@@ -474,6 +500,17 @@ def retarget(source_names, rest_positions, rest_rotations, positions, rotations,
         local_r[:,h] = _transpose(wr[:,target.parents[h]])@upper_world
         local_r[:,k] = _transpose(upper_world)@lower_world
         local_r[:,a] = _transpose(lower_world)@foot_rotation
+    compose()
+
+    # Trackers bend the toes by too little when the heel lifts, which would push
+    # them through the floor the ball of the foot stands on.
+    for _,dst in legs:
+        a,b = dst[2:]
+        forward = ref_p[b]-ref_p[a]
+        forward[2] = 0.
+        directions = [_apply(wr[:,j]@ref_r[j].T,forward) for j in (b,a)]
+        turn = _level_toes(*directions,wp[:,b,2]-ref_p[b,2])
+        local_r[:,b] = _transpose(wr[:,a])@turn@wr[:,b]
     compose()
 
     # Match IK helpers to the baked extremities, including the stock rest offsets.

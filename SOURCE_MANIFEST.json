@@ -171,8 +171,8 @@
     },
     {
       "path": "docs/AGENT_GUIDE.md",
-      "bytes": 93866,
-      "sha256": "8a0f50bbe1508a1d0e67313591db464172a982e6344fbc3e555ae1a22523c6f7"
+      "bytes": 120352,
+      "sha256": "42633a1e2aada49fb375740b138422f432a157a7e7da65ab8c061d55db809607"
     },
     {
       "path": "docs/BUILD.md",
@@ -211,13 +211,13 @@
     },
     {
       "path": "docs/USER_GUIDE.md",
-      "bytes": 93908,
-      "sha256": "a4bbb0036b99d73c0462436946c277cb05ceb93ff898c518bbb9a7af89bfcd0d"
+      "bytes": 129461,
+      "sha256": "b40e02c2b13e36cca9b0ef2cb63289b80824df9f889df3b79f95d49d45b2fbfa"
     },
     {
       "path": "docs/VALIDATION.md",
-      "bytes": 185217,
-      "sha256": "40ee16537252863f3edc67b67197f8331138e42f7c5c95d98fa5f049f8abf97b"
+      "bytes": 207114,
+      "sha256": "9dd68c8e545207eeabb85e83ec6debd2bea32f861a44878480f5a02d2c5544e3"
     },
     {
       "path": "docs/images/exmr-interaction-contact.png",
@@ -2346,8 +2346,8 @@
     },
     {
       "path": "mocap/ue5_retarget.py",
-      "bytes": 24842,
-      "sha256": "3df53200edbf2709789cda60067b62bdf400aff1eb1a05dace73a999756df46f"
+      "bytes": 26593,
+      "sha256": "2231f0f3fdfb9e7f4581b193c109ef3781e8c70f4df89866616dd746bb335fb3"
     },
     {
       "path": "mocap/ui_refresh.py",
@@ -2596,8 +2596,8 @@
     },
     {
       "path": "tests/test_ue5_arm_retarget.py",
-      "bytes": 22591,
-      "sha256": "a4b852a55d3d4fcccb4893ba50db3574ec97ec4a22d85cbb727adbbe13d5c1a7"
+      "bytes": 26822,
+      "sha256": "452ef9fd11d0d77c90670f93f0f3548230f07582302168f6a19e91ccb449e478"
     },
     {
       "path": "tests/test_unreal_stream.py",

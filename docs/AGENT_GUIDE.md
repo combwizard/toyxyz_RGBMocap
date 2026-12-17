@@ -949,6 +949,10 @@ straight, so copied joints give the mannequin bow legs. Before the leg solve,
 `_knee_bow` measures that offset in both rest poses and the difference moves the
 tracked knee sideways in the thigh's space. Knee flexion, hips and ankles stay as
 tracked, and so does a real bow or knock-knee.
+Trackers barely bend the toes, so a lifted heel would push them through the floor.
+`_level_toes` limits the toe pitch by the ball joint's height above its rest:
+level on the floor, free once the ball is a toe's length up, and never bent back
+by more than `TOE_BEND_LIMIT`. Ankles and foot direction stay as tracked.
 Test Manny and Quinn against Epic's existing `SK_Mannequin`. Compare the
 evaluated elbow plane, palm and all digit directions to the source alongside
 timing, scale and skeleton-asset preservation. With the skin enabled, verify

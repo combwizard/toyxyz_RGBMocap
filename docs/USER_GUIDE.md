@@ -1691,7 +1691,9 @@ resting slope, so the arms and hands sit lower with them. Re-export takes whose
 fingers look twisted or sunk into each other: the export now removes the roll
 that tracking adds along each finger and keeps neighbouring fingers apart.
 Re-export takes that look bow-legged: the export now puts the knees in line with
-the mannequin's own legs.
+the mannequin's own legs. Re-export takes whose toes sink into the floor: the
+toes now bend at the ball of the foot when the heel lifts and lie flat when the
+foot is planted.
 
 The bundled Simple meshes are derived from the Unreal Engine 5.7.4 Third Person
 template. [Epic asset notice](../third_party/ue5_mannequin/NOTICE.md)

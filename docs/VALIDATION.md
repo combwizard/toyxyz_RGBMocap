@@ -472,6 +472,22 @@ in the second take.
 See the [Unreal receiver validation](../unreal_plugin/RGBMoCapMetaHuman/VALIDATION.md#050-mannequin-and-mixed-targets)
 for Manny and Quinn, mixed MetaHuman face streaming and the UE 5.7.4 Win64 ZIP.
 
+## UE5 Mannequin toes (2026-12-17)
+
+- Trackers barely bend the toes, so on Manny they went into the floor whenever the
+  heel lifted. Exported four takes to Manny before and after the change and read the
+  files back in Blender: a 291-frame MAMMA take and three ExMR takes of 180, 262 and
+  485 frames. In frames with the heel up and the ball of the foot on the floor, the
+  toes pointed down by a median of 11 to 19 degrees and now lie level.
+- The lowest toe tip went from 2.6 to 1.5 cm below the floor in the MAMMA take, where
+  the ball joint itself is 1.5 cm too low, and from 1.0 to 0.2 cm or less in the others.
+- The toes now turn faster as a foot lifts or lands: the largest change in one frame
+  is 6 to 23 degrees, where it was 4 to 10.
+- An 828-frame ExMR take of a standing person has no lifted heels; its toes
+  turned by a few degrees.
+- Added regression tests for the toe step. Quinn, FlowHMR and GEM-X takes were not
+  checked this way.
+
 ## UE5 Mannequin knee alignment (2026-12-16)
 
 - ExMR's SMPL-X body rests with its knee joints about 5.2 cm (left) and 3.3 cm
