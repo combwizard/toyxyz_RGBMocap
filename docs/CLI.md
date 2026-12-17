@@ -25,7 +25,7 @@ and [model guides](models/README.md) for setup and required files.
 | `gvhmr` | Fixed camera, with optional HTD, FootMR and HandFlow. |
 | `gemx` | Native SOMA reconstruction and motion correction in the dedicated runtime. `--gemx-smoothing off`, `weak`, `normal` or `strong` sets optional body motion smoothing; off by default. |
 | `prompthmr` | People count, interaction, camera mode and `--gravity spec` or `--gravity geocalib`. Moving camera requires the optional camera runtime. |
-| `mamma` | Synchronized camera views with repeated `--camera-video`. Supply saved camera calibration with `--calibration`, or use automatic alignment. |
+| `mamma` | Synchronized camera views with repeated `--camera-video`. Supply saved camera calibration with `--calibration`, or use automatic alignment. `--no-hamer` keeps MAMMA's own fingers. |
 
 Run ViDiHand2 reconstruction in the desktop workspace. Its checkpoints
 are available under `models list --workflow vidihand2`. [ViDiHand2 guide](FIRST_PERSON_ARMS.md)
@@ -111,6 +111,9 @@ path for FlowHMR and MAMMA. The built-in default is on. FlowHMR Static Camera
 and MAMMA manual calibration bypass VGGT-Omega.
 Combine this with `--compute low_memory` for CPU block offload.
 [VGGT memory measurements](PERFORMANCE.md#vggt-camera-memory-with-opt)
+
+Use `--hamer` or `--no-hamer` to set HaMeR finger refinement for FlowHMR (off by
+default) and MAMMA (on by default, skipped when its models are missing).
 
 FlowHMR and ExMR support `--refine-camera-rotation` and
 `--no-refine-camera-rotation`. On `reconstruct`, either flag saves the

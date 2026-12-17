@@ -33,6 +33,8 @@ def workflow_catalog():
             keys.update(STAGE_REQUIREMENTS['flow_camera'])
         if key == 'flowhmr':
             keys.update(('flow_metadata', *MODEL_KEYS, *MOSE3_KEYS))
+        if key == 'mamma':
+            keys.update(MODEL_KEYS)
         if key != 'vidihand2':
             from .rife_video import MODEL_KEY
             keys.add(MODEL_KEY)

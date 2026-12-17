@@ -151,6 +151,10 @@ eight people. Start with a short trimmed section to check the cameras and masks
 before processing a long clip. These are adapter limits, not a guarantee that
 every clip fits memory; the full 60-second limit has not been validated.
 
+HaMeR fingers also use the three shared HaMeR/MANO files of ExMR and FlowHMR,
+listed for MAMMA too. They are optional here: without them MAMMA keeps its own
+fingers and says so in the Console.
+
 ## Reconstruct and export
 
 1. Select **MAMMA** and use **File > Open Video** to select two or more
@@ -203,6 +207,27 @@ a short clip; an animated progress indicator is used when the stage cannot
 report a meaningful percentage. The app uses SAM 2.1 and FP32 fitting; SAM 3.1
 standalone tests remain separate. No quantization, TF32, iteration reduction or
 physics simulation is enabled in this path.
+
+### HaMeR fingers
+
+MAMMA fits fingers from surface landmarks and tends to leave them half curled.
+**HaMeR Finger Refinement**, on by default, reads each hand with HaMeR in every
+camera instead and combines the views into one pose per hand:
+
+- The hand's place in each view comes from MAMMA's own landmarks. A camera that
+  was scaled down for MAMMA is read from its original video, so a portrait or 4K
+  camera keeps its full hand detail.
+- Sharper and better visible views count more. Motion blur lowers a view's
+  weight, so a blurred frame is filled from the other cameras and the frames
+  next to it.
+- Where no camera sees a hand, MAMMA's own fingers stay.
+- Body, wrists, trajectory and contacts stay MAMMA's own.
+
+The pass runs after the body fit in the ExMR runtime from `install.cmd`, at about
+4 GiB of GPU memory in Low Memory. Its result is kept beside MAMMA's inference, so switching the
+option off and on and using **Reconstruct 3D** again repeats neither. In the CLI,
+use `--hamer` or `--no-hamer`. Fingers still depend on what the cameras see: film
+the hands large and lit well enough to avoid motion blur.
 
 **Camera Calibration > VGGT-Ω OPT** is on by default for automatic calibration.
 It reduces peak GPU memory for VGGT-Omega using BF16 and PyTorch SDPA on
@@ -399,7 +424,7 @@ count, resolution, clip length, people and hardware can change both time and mem
 **Save Project As** copies all camera videos and project-private body data.
 Keep the whole project folder together. MAMMA data lives under
 `<project>/mamma/inference/<generation>/` (working videos, masks, landmarks,
-cameras, raw fitted parameters) and `mamma/results/<generation>/` (native
+cameras, raw fitted parameters, HaMeR fingers in `hands/`) and `mamma/results/<generation>/` (native
 people/takes, contacts, previews and exports). Deleting these folders removes
 saved reconstruction work, not just disposable thumbnails.
 

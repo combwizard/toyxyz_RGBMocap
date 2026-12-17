@@ -134,6 +134,28 @@ class MultiModelCLI(unittest.TestCase):
                 job, *_ = request_for(args, args.video)
                 self.assertIs(job['options']['vggt_opt'], enabled)
 
+    def test_mamma_hamer_travels_beside_the_options_that_identify_inference(self):
+        from mocap.offline_jobs import request_for
+
+        with TemporaryDirectory() as folder, \
+                patch('mocap.video.probe', return_value=dict(fps=30, frames=60, duration=2, width=1280, height=720)), \
+                patch('mocap.local_choices.saved', return_value=None), \
+                patch('mocap.cli_workflows.missing_models', return_value=[]), \
+                patch('mocap.mamma_hands.missing', return_value=['HaMeR checkpoint']):
+            path = Path(folder)
+            command = ['reconstruct', str(path/'one.mp4'), '--model', 'mamma',
+                       '--camera-video', str(path/'two.mp4'), '--project', str(path/'scene')]
+            for flags, enabled, absent in (([], True, []), (['--no-hamer'], False, []),
+                                           (['--hamer'], True, ['HaMeR checkpoint'])):
+                args = parser().parse_args(command + flags)
+                job, *rest = request_for(args, args.video)
+                self.assertIs(job['hamer'], enabled)
+                self.assertNotIn('hamer', job['options'])
+                self.assertIn(absent, rest)
+            args = parser().parse_args(['reconstruct', str(path/'one.mp4'), '--model', 'gemx', '--hamer'])
+            with self.assertRaisesRegex(ValueError, 'do not apply to gemx'):
+                request_for(args, args.video)
+
     def test_sam31_arguments_keep_prompt_anchor_and_points(self):
         flags=sam31_arguments('person',1.5,[(.25,.5)])
         self.assertEqual(flags[0],'--sam31-options')

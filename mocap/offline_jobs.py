@@ -40,7 +40,8 @@ def request_for(args, video):
     if args.find_person or args.person or args.tracker != 'default' or any((args.sam31_prompt, args.sam31_time is not None, args.sam31_point)):
         raise ValueError(f'{model} handles its own actor selection. Use --people where supported.')
     if args.smoothing is not None or any(getattr(args, name) is not None for name in
-            ('camera_interval', 'fast_sam', 'hamer', 'htd', 'footmr', 'handflow')):
+            ('camera_interval', 'fast_sam', 'htd', 'footmr', 'handflow')) or (
+            model != 'mamma' and args.hamer is not None):
         raise ValueError(f'The selected reconstruction options do not apply to {model}.')
     if model != 'mamma' and (args.camera_video or args.calibration or args.height is not None
                             or args.active_camera is not None):
@@ -59,6 +60,7 @@ def request_for(args, video):
     if model == 'mamma':
         from .mamma_inputs import common_media, match_calibration, read_calibration, video_paths
         from .vggt_camera_opt import enabled as vggt_opt_enabled
+        from .mamma_hands import enabled as hamer_enabled
         from .local_choices import saved
         if args.camera is not None:
             raise ValueError('MAMMA uses fixed cameras. Supply --calibration for manual calibration.')
@@ -80,8 +82,9 @@ def request_for(args, video):
             raise ValueError('Choose an empty MAMMA workspace.')
         prior = state.get('mamma_options', {})
         defaults = saved('default_settings') or {}
-        opted = args.vggt_opt if args.vggt_opt is not None else vggt_opt_enabled(
-            prior if prior else defaults.get('mamma_options', {}))
+        chosen = prior if prior else defaults.get('mamma_options', {})
+        opted = args.vggt_opt if args.vggt_opt is not None else vggt_opt_enabled(chosen)
+        hamer = args.hamer if args.hamer is not None else hamer_enabled(chosen)
         calibration = read_calibration(args.calibration) if args.calibration else prior.get('calibration')
         if calibration:
             match_calibration(calibration, entries)
@@ -92,7 +95,7 @@ def request_for(args, video):
             raise ValueError('MAMMA expects 0–8 people, 0.5–2.5 m height and a valid 1-based camera number.')
         options = dict(camera_mode='manual' if calibration else 'vggt', calibration=calibration,
                        people=count, height_m=height, vggt_opt=opted)
-        source = dict(inputs=entries, active_camera=camera-1, options=options)
+        source = dict(inputs=entries, active_camera=camera-1, options=options, hamer=hamer)
         duration = common_media(entries)['duration']
         fps_values = [e['metadata']['fps'] for e in entries]
     else:
@@ -151,6 +154,9 @@ def request_for(args, video):
     else:
         absent = missing_models(required)
     absent += interpolation_missing
+    if model == 'mamma' and args.hamer:
+        from .mamma_hands import missing as missing_hands
+        absent += missing_hands()
     if model == 'mamma' and source['options']['calibration']:
         from .models import BY_KEY
         absent = [name for name in absent if name not in {BY_KEY[key].name for key in ('flow_vggt', 'pear_geocalib')}]

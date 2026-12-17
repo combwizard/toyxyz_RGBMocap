@@ -1133,6 +1133,7 @@ line and Console report the result.
 | **FlowHMR → Fast SAM** | Speed up body/hand image processing with the same model files. Small numerical differences can affect motion and automatic contacts. |
 | **FlowHMR → Fast SAM Acceleration** | Three default-on switches: **Adaptive Batching**, **GPU Hand Crops** and **4-Frame Hand Sampling**. Automatic selects 1, 2, 4, 8 or 16 spatial frames; Low Memory or disabling batching uses one. Four-frame hand sampling interpolates intermediate hand features: faster with less VRAM, but finger accuracy, body/wrist motion and contacts can change. Off uses every hand frame. Used only with Fast SAM, on Reconstruct 3D. Tooltips and the [FlowHMR guide](models/FLOWHMR.md#controls) explain measurements and differences. Query size, hand interval, batch selection and OOM retries appear in Console and CMD. |
 | **FlowHMR → HaMeR Finger Refinement** | Default off. Aims to improve finger tracking accuracy with every-frame HaMeR inference using ExMR crops and Gaussian rotation smoothing, preserving FlowHMR body/wrists/trajectory. Enables and locks Fast SAM and 4-Frame Hand Sampling while on. Slower and may still jitter; this is not ExMR learned HandMR inference. Prepare shared HaMeR/MANO files in Model Manager. Uses the existing ExMR runtime from install.cmd. Reconstruct 3D after changing it. |
+| **MAMMA → HaMeR Finger Refinement** | Default on. Reads the fingers with HaMeR in every camera and combines the views, the sharper ones counting more. MAMMA's body, wrists and trajectory stay, and so do its fingers where no camera sees the hand. Needs the shared HaMeR/MANO files in Model Manager; without them MAMMA keeps its own fingers. Applies on Reconstruct 3D, which reuses the finished body fit. [Details](MAMMA.md#hamer-fingers) |
 | **FlowHMR → Camera / Sampling** | Start with Moving / Unknown - Auto for moving or uncertain cameras. Static Camera skips camera estimation for locked footage. Explicit frame intervals control camera analysis only; denser sampling uses more memory. |
 | **FlowHMR / MAMMA → VGGT-Ω OPT** | On by default. Reduces VGGT camera VRAM with BF16 and PyTorch SDPA on compatible GPUs. Switch it off for standard VGGT inference. Applies on Reconstruct 3D and works with Low Memory. Static Camera and Manual Camera Data skip VGGT. [Measured VRAM](PERFORMANCE.md#vggt-camera-memory-with-opt) |
 | **GVHMR → HTD Refine** | Improve body-motion consistency over time. Runs before FootMR when both are enabled. |
@@ -1285,7 +1286,7 @@ The temporal solve can still make small pose adjustments before the interval.
 Use **Finger Smoothing** when tracked fingers jitter, as in fast dance footage.
 In **Motion Correction**, the checkbox appears for corrected ExMR, MAMMA and
 GVHMR with HandFlow. Select one of these results and enable correction to use
-the option. FlowHMR's **HaMeR Finger Refinement** affects inference and GEM-X
+the option. **HaMeR Finger Refinement** (FlowHMR, MAMMA) affects inference and GEM-X
 **Smoothing** filters the native body result. Both are separate settings. **Apply
 Correction** prepares the export skeleton with a Gaussian filter over each
 finger rotation. Its standard deviation is 50 ms, equivalent to 1.5 frames

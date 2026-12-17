@@ -171,8 +171,8 @@
     },
     {
       "path": "docs/AGENT_GUIDE.md",
-      "bytes": 120352,
-      "sha256": "42633a1e2aada49fb375740b138422f432a157a7e7da65ab8c061d55db809607"
+      "bytes": 121075,
+      "sha256": "0de7157ed4d90289e64ddc3d39f3a22d16795a274f56f2a5a0715976fbbfeb0b"
     },
     {
       "path": "docs/BUILD.md",
@@ -186,13 +186,13 @@
     },
     {
       "path": "docs/CLI.md",
-      "bytes": 9081,
-      "sha256": "57a38ac567151ad31e443b9d9799fe45366fbde799d840a69695b7c9885a4509"
+      "bytes": 16000,
+      "sha256": "8c612474ba14f847ca7080116f076da310d460d0be59889e414e5c152da148b5"
     },
     {
       "path": "docs/MAMMA.md",
-      "bytes": 28238,
-      "sha256": "93c8c1c56753191703538579c5b43b76c3200db1662d752262215af90a1636ed"
+      "bytes": 29982,
+      "sha256": "c085d6f130258ee5f86681ca4c1319d2384ca62d4afc10dc5a30e60e5547b0d6"
     },
     {
       "path": "docs/MAMMA_AGENT_SETUP.md",
@@ -211,13 +211,13 @@
     },
     {
       "path": "docs/USER_GUIDE.md",
-      "bytes": 129461,
-      "sha256": "b40e02c2b13e36cca9b0ef2cb63289b80824df9f889df3b79f95d49d45b2fbfa"
+      "bytes": 129912,
+      "sha256": "a558d182d9aeec0f832060f64f9cfb6a625527f5c7ed33fcbfb9678bfb6d0f42"
     },
     {
       "path": "docs/VALIDATION.md",
-      "bytes": 207114,
-      "sha256": "9dd68c8e545207eeabb85e83ec6debd2bea32f861a44878480f5a02d2c5544e3"
+      "bytes": 208300,
+      "sha256": "fbb3971a99a1a81e7841b7a5d2e963ea938fddd6281e8d2d6d98507c8e0b4c90"
     },
     {
       "path": "docs/images/exmr-interaction-contact.png",
@@ -1346,8 +1346,8 @@
     },
     {
       "path": "mocap/cli.py",
-      "bytes": 10372,
-      "sha256": "c0f7ecbd5721272fc1d4296829ed3b91709c0dd3bb9d8bdc5828946424b10350"
+      "bytes": 10932,
+      "sha256": "7e37ee1098ecfd3e36a11a04f71aa764a2d2a6da1e5f4bae8d83ca3721f4470b"
     },
     {
       "path": "mocap/cli_arguments.py",
@@ -1686,8 +1686,8 @@
     },
     {
       "path": "mocap/gui.py",
-      "bytes": 127685,
-      "sha256": "420ffa0e4fcbb02452a016727db4dd71356b937460199ccb4c6afeeeea7dd411"
+      "bytes": 141000,
+      "sha256": "5fbed8a66c0f1c6f311f97735200a0303f17c9e55ec87047e8771ac5ca2d3b2e"
     },
     {
       "path": "mocap/gvhmr_attention.py",
@@ -1760,6 +1760,16 @@
       "sha256": "73e02c5efe9a6d3659218e938caddadd2229eff7f534354311ee8c1de27aadba"
     },
     {
+      "path": "mocap/mamma_hands.py",
+      "bytes": 17343,
+      "sha256": "01ced8dd8061013c117048e65d7ca2bdefb119d6246864d1ed3e7a34a72e34f9"
+    },
+    {
+      "path": "mocap/mamma_hands_entry.py",
+      "bytes": 546,
+      "sha256": "5198b79d30202841708a53742d80ff63340d49c3cae71271658868827639887e"
+    },
+    {
       "path": "mocap/mamma_inputs.py",
       "bytes": 7765,
       "sha256": "7fd567f275174b7d6c0084534540f01ecde12a8195bd8218094b50743b90373c"
@@ -1781,8 +1791,8 @@
     },
     {
       "path": "mocap/mamma_publish.py",
-      "bytes": 10023,
-      "sha256": "32d2628c327ae3ef8f2f2bc88dc05f87f00713943dd71a8aa16652708ee2f6a0"
+      "bytes": 11386,
+      "sha256": "7cdee4a94ced13d0339d67e8be1ef7b976dc1a94375e22ee04f2ab43c5627f7b"
     },
     {
       "path": "mocap/mamma_runtime.py",
@@ -1801,8 +1811,8 @@
     },
     {
       "path": "mocap/mamma_ui.py",
-      "bytes": 34359,
-      "sha256": "059c71d4405f0f32b03352367cd03b84bcbfb825531bc699cc25fe437ee98654"
+      "bytes": 36246,
+      "sha256": "57c6497034fb5f669bd9bacc940e7b99dea37de00d8bce439cff69ea1c43c52f"
     },
     {
       "path": "mocap/memory_mode.py",
@@ -1841,8 +1851,8 @@
     },
     {
       "path": "mocap/model_manager.py",
-      "bytes": 10403,
-      "sha256": "e4e0df06cc8993cb53ce23a2baa2fb5294e873f826d3ff81866976fa9842a475"
+      "bytes": 10743,
+      "sha256": "06388c346f745986c3f14585cb25baa2b8133cb44509285f0f57c1acadb6f8af"
     },
     {
       "path": "mocap/model_session.py",
@@ -1871,8 +1881,8 @@
     },
     {
       "path": "mocap/offline_jobs.py",
-      "bytes": 9874,
-      "sha256": "cbb6563a4e1c2ac62896e1367ab8c71eff9bfccffa21365319abe7100b307152"
+      "bytes": 11377,
+      "sha256": "c9d5b0055b159a666b067051737b752452c6c9b1ddfac9d31360f39dff281663"
     },
     {
       "path": "mocap/palm_contact.py",
@@ -1971,8 +1981,8 @@
     },
     {
       "path": "mocap/project_workspace_ui.py",
-      "bytes": 23811,
-      "sha256": "17673bf129d62829173dd1b94a6234c93a8181bf1a1adecedd935b479c997c09"
+      "bytes": 26705,
+      "sha256": "6f622bd2a872e851241fc595d7d294aa35f05b8d9764951e2ed8480d44849c31"
     },
     {
       "path": "mocap/prompthmr_cache.py",
@@ -2551,8 +2561,8 @@
     },
     {
       "path": "tests/test_cli_multimodel.py",
-      "bytes": 10669,
-      "sha256": "b59395137407f9d585d2ac92accc1fa78b8fcf8c60d0fbf187c61ddfa46db969"
+      "bytes": 12096,
+      "sha256": "3c9de51eeb5db2dd81545f3c986fede936acf4cbe683f46ce60b9978109c41bf"
     },
     {
       "path": "tests/test_cli_workflows.py",
@@ -2561,8 +2571,8 @@
     },
     {
       "path": "tests/test_default_settings.py",
-      "bytes": 23745,
-      "sha256": "372d5107651cbefc361a80a4a278040522aa603165b4f21db79c466d1c95ed23"
+      "bytes": 30062,
+      "sha256": "6f70d2ea1366dc59448f496917bda9ca2619a088702a8ca5399e720af9729fd8"
     },
     {
       "path": "tests/test_flow_intrinsics.py",
@@ -2573,6 +2583,11 @@
       "path": "tests/test_local_choices.py",
       "bytes": 16307,
       "sha256": "5a4e01ded21ff0a5ac89b738d4634a3c0f343f09fa6413e1f79f3871a74169a5"
+    },
+    {
+      "path": "tests/test_mamma_hands.py",
+      "bytes": 7944,
+      "sha256": "f14b46cf063c47df71b2bae61cb3396d8e64925077138096396ef967bce83604"
     },
     {
       "path": "tests/test_model_manager.py",

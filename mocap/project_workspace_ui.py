@@ -10,6 +10,7 @@ from .face_data import face_options
 from .face_ui import FACE_OPTION_BOXES
 from .gemx_options import DEFAULTS as GEMX_DEFAULTS
 from .local_choices import offered
+from .mamma_hands import DEFAULT_ENABLED as HANDS_ENABLED
 from .theme import set_appearance_style, ui_px
 from .project_storage import manifest
 from .storage import atomic_json
@@ -45,6 +46,7 @@ DEFAULT_SETTINGS = {
     }),
     'mamma_options': ('MAMMA', {
         'vggt_opt': ('mamma_vggt_opt', None),
+        'hamer': ('mamma_hamer', None),
     }),
     'gemx_options': ('GEM-X', {
         'smoothing': ('gemx_smoothing', 'Smoothing'),
@@ -222,7 +224,7 @@ class ModelWorkspace:
         built_in = dict(gvhmr_options=GVHMR_DEFAULTS,
                         flow_options={**FLOW_DEFAULTS, 'refine_camera_rotation': False},
                         exmr_options={**EXMR_DEFAULTS, 'refine_camera_rotation': False},
-                        mamma_options={'vggt_opt': DEFAULT_ENABLED},
+                        mamma_options={'vggt_opt': DEFAULT_ENABLED, 'hamer': HANDS_ENABLED},
                         prompthmr_options={'camera': 'static', **prompthmr_options({})},
                         gemx_options=GEMX_DEFAULTS,
                         correction=correction_options(), track_face=False, face_options=face_options(),
@@ -288,6 +290,7 @@ class ModelWorkspace:
                                                   True, GVHMR_DEFAULTS['handflow'])
                 self.restore_prompthmr_options({'people': self.prompthmr_people.value()})
                 self.mamma_vggt_opt.setChecked(DEFAULT_ENABLED)
+                self.mamma_hamer.setChecked(HANDS_ENABLED)
                 self.restore_gemx_options(GEMX_DEFAULTS)
                 self.restore_track_face(False)
             return

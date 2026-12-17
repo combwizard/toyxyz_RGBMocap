@@ -472,6 +472,24 @@ in the second take.
 See the [Unreal receiver validation](../unreal_plugin/RGBMoCapMetaHuman/VALIDATION.md#050-mannequin-and-mixed-targets)
 for Manny and Quinn, mixed MetaHuman face streaming and the UE 5.7.4 Win64 ZIP.
 
+## MAMMA HaMeR fingers (2026-12-17)
+
+- One 291-frame take at 30 fps with two cameras, one landscape at 1920x1080 and one
+  portrait at 1080x1920, which MAMMA reads at 608x1080. Low Memory.
+- HaMeR read 1,053 hand views. At least one camera gave a usable view of each hand
+  in all 291 frames. Peak allocated VRAM was 3.83 GiB and peak worker RAM 5.78 GiB.
+  The hand pass took 62 s in one run and 334 s in another.
+- MAMMA's own fingers hardly moved: the bend of the middle finger on Manny, its three
+  joints added up, stayed between 39 and 73 degrees (left) and 40 and 54 degrees
+  (right) in 90% of the frames. It now spans 39 to 125 and 34 to 134 degrees.
+- Compared the hands with both videos in five frames. Fists close much further than
+  before but can stay slightly open, most of all where both views are blurred.
+- The finished body fit was reused, and a second run reused the hand pass too and
+  took 20 s. The frames read from the original portrait video matched MAMMA's own clip
+  without an offset in 287 of 289 frames.
+- Added tests for the fusion, the pose conversion, the settings and the CLI switch.
+  Takes with several people or more than two cameras were not run.
+
 ## UE5 Mannequin toes (2026-12-17)
 
 - Trackers barely bend the toes, so on Manny they went into the floor whenever the

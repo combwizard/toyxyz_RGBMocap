@@ -122,7 +122,7 @@ class DefaultSettingsTest(unittest.TestCase):
         self.assertFalse(self.settings.exists())
         self.assertEqual(window.status.text(), status)
         self.assertEqual({group: len(values) for group, values in preview.items()},
-                         {'GVHMR': 3, 'FlowHMR': 8, 'ExMR': 3, 'PromptHMR': 2, 'MAMMA': 1, 'GEM-X': 1,
+                         {'GVHMR': 3, 'FlowHMR': 8, 'ExMR': 3, 'PromptHMR': 2, 'MAMMA': 2, 'GEM-X': 1,
                           'Motion Correction': 9, 'Processing Resources': 1, 'Face Tracking': 4})
         self.assertEqual(preview['GEM-X'], {'Smoothing': 'Off'})
         self.assertEqual(preview['FlowHMR']['Camera / Sampling'], 'Every 5 Frames')
@@ -394,7 +394,7 @@ class DefaultSettingsTest(unittest.TestCase):
                                                      hand_floor_guard=False, knee_pin=False, stay_in_place=False,
                                                      finger_smoothing=False))
         self.assertEqual(saved['prompthmr_options'], dict(interaction=True, camera='moving'))
-        self.assertEqual(saved['mamma_options'], dict(vggt_opt=True))
+        self.assertEqual(saved['mamma_options'], dict(vggt_opt=True, hamer=True))
         self.assertNotIn('result', json.dumps(saved))
         second = self.window()
         self.assertEqual(second.workspace_settings()['correction'], BUILT_IN['correction'])

@@ -10,6 +10,8 @@ from PySide6.QtWidgets import (QWidget,QVBoxLayout,QGridLayout,QScrollArea,QTool
     QComboBox,QLabel,QPushButton,QFileDialog,QSizePolicy,QSpinBox,QDoubleSpinBox,QCheckBox)
 from .mamma_inputs import video_paths, common_media, read_calibration, match_calibration, resolved_entries
 from .ui_refresh import batch_readiness
+from .tooltips import tooltip_text
+from . import mamma_hands
 from .video import probe
 from .vggt_camera_opt import DEFAULT_ENABLED, HELP, LABEL, enabled as vggt_opt_enabled
 
@@ -145,6 +147,10 @@ class MammaWorkspace:
         self.mamma_vggt_opt.setToolTip(HELP)
         self.mamma_vggt_opt.toggled.connect(self.mamma_settings_changed)
         box.addWidget(self.mamma_vggt_opt)
+        self.mamma_hamer=QCheckBox(mamma_hands.LABEL)
+        self.mamma_hamer.setChecked(mamma_hands.DEFAULT_ENABLED)
+        self.mamma_hamer.setToolTip(tooltip_text(mamma_hands.HELP))
+        self.mamma_hamer.toggled.connect(self.mamma_settings_changed)
         self.mamma_camera_import=QPushButton('Import Camera Data...')
         self.mamma_camera_import.setToolTip('Load JSON or MAMMA YAML calibration for these videos. Camera names must match filenames without extensions; use original image sizes and metres. See docs/MAMMA.md for the format and docs/samples/mamma-camera-example.json for a synthetic example.')
         self.mamma_camera_import.clicked.connect(self.choose_mamma_calibration);box.addWidget(self.mamma_camera_import)
@@ -164,6 +170,7 @@ class MammaWorkspace:
         self.mamma_height.setToolTip('VGGT has no absolute metric scale. Approximate standing height sets the scene scale. This estimate assumes visible, initially standing people; it does not force every actor to this height. Supplied metric calibration does not use this value.')
         height_label.setToolTip(self.mamma_height.toolTip());box.addWidget(height_label)
         self.mamma_height.valueChanged.connect(self.mamma_settings_changed);box.addWidget(self.mamma_height)
+        box.addWidget(self.mamma_hamer)
         self.mamma_setup_notice=QLabel('MAMMA runtime required. Open Model Manager > Runtime Setup.')
         self.mamma_setup_notice.setWordWrap(True);set_appearance_style(self.mamma_setup_notice, 'color:#ffb45c')
         box.addWidget(self.mamma_setup_notice)
@@ -349,7 +356,8 @@ class MammaWorkspace:
         options=state.get('mamma_options',{})
         options={**options,'vggt_opt':vggt_opt_enabled(options)}
         import copy
-        self._mamma_committed_options=copy.deepcopy(options)
+        # A take from before this option has MAMMA fingers; reconstructing again refines them.
+        self._mamma_committed_options=copy.deepcopy({**options,'hamer':options.get('hamer') is True})
         thumbnail_paths=tuple(saved_camera_preview(root,project,state,entry)[0] for entry in entries)
         if not any(thumbnail_paths):
             from .video import select_preview
@@ -403,12 +411,13 @@ class MammaWorkspace:
 
     def mamma_options(self):
         return dict(camera_mode=self.mamma_camera_mode.currentData(),calibration=self.mamma_calibration,
-                    people=self.mamma_people.value(),height_m=self.mamma_height.value(),vggt_opt=self.mamma_vggt_opt.isChecked())
+                    people=self.mamma_people.value(),height_m=self.mamma_height.value(),vggt_opt=self.mamma_vggt_opt.isChecked(),
+                    hamer=self.mamma_hamer.isChecked())
 
     def restore_mamma_options(self,options):
         if not isinstance(options,dict) or options.get('camera_mode','vggt') not in {'vggt','manual'}:
             raise ValueError('Invalid saved MAMMA camera settings.')
-        opted=vggt_opt_enabled(options)
+        opted=vggt_opt_enabled(options);hamer=mamma_hands.enabled(options)
         people=options.get('people',0);height=options.get('height_m',1.7)
         if isinstance(people,bool) or not isinstance(people,int) or not 0<=people<=8:
             raise ValueError('Invalid saved MAMMA person count.')
@@ -428,6 +437,7 @@ class MammaWorkspace:
         self.mamma_vggt_opt.blockSignals(True)
         self.mamma_vggt_opt.setChecked(opted)
         self.mamma_vggt_opt.blockSignals(False)
+        self.mamma_hamer.blockSignals(True);self.mamma_hamer.setChecked(hamer);self.mamma_hamer.blockSignals(False)
         self.mamma_settings_changed()
 
     def mamma_settings_changed(self,*_):
@@ -447,6 +457,7 @@ class MammaWorkspace:
         self.mamma_vggt_opt.setEnabled(not self.busy and not manual)
         self.mamma_height.setEnabled(not self.busy and not manual)
         self.mamma_people.setEnabled(not self.busy)
+        self.mamma_hamer.setEnabled(not self.busy)
         if hasattr(self,'readiness'):self.update_readiness()
 
     def run_mamma(self):
@@ -462,6 +473,8 @@ class MammaWorkspace:
                 raise ValueError('Restore the original camera videos to reconstruct: '+', '.join(missing_sources))
             configuration()
             options=self.mamma_options()
+            # Kept outside the options that identify MAMMA inference, which it does not change.
+            hamer=options.pop('hamer')
             if options['camera_mode']=='manual':match_calibration(options['calibration'],self.mamma_inputs)
             else:
                 from .mamma_gravity import support_identity
@@ -477,7 +490,7 @@ class MammaWorkspace:
             first,end=self.processing_range()
             root = self.workspace_root or camera_root(self.mamma_inputs)
             _, jobs = write_jobs('mamma', dict(root=str(root), inputs=self.mamma_inputs,
-                                 start=first, end=end, options=options, active_camera=self.mamma_active_camera,
+                                 start=first, end=end, options=options, hamer=hamer, active_camera=self.mamma_active_camera,
                                  interpolation=interpolation, correction_enabled=self.motion_correction.isChecked(),
                                  correction=self.selected_correction_options()))
             self.start_jobs(jobs)
@@ -518,6 +531,7 @@ class MammaWorkspace:
             self.mamma_camera_import.setEnabled(not self.busy)
             self.mamma_camera_mode.setEnabled(not self.busy)
             self.mamma_vggt_opt.setEnabled(not self.busy and self.mamma_camera_mode.currentData()!='manual')
+            self.mamma_hamer.setEnabled(not self.busy)
         else:
             self.run_button.setToolTip('Create 3D motion for checked people in the trimmed video range using the selected model.')
         if self.mamma_pending:

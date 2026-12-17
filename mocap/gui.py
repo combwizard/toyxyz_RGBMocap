@@ -557,6 +557,8 @@ class ModelsDialog(QDialog):
         excluded = {'sam31_people', 'rife49', *MOSE3_KEYS}
         if self.tool.key == 'flowhmr' and not self.window.flow_hamer.isChecked():
             excluded.update(MODEL_KEYS)
+        if self.tool.key == 'mamma' and not self.window.mamma_hamer.isChecked():
+            excluded.update(MODEL_KEYS)
         return [model for model in self.models if model.key not in excluded
                 and (model.drive_id or model.download_url) and not ready(model)]
 

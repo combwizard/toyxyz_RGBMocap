@@ -481,6 +481,16 @@ verification, registration and rollback, use the
 validate actual native CUDA operations. Do not overwrite a working runtime to
 test a new native module, or use cached inference as evidence of a new build.
 
+`mocap/mamma_hands.py` replaces MAMMA's fingers with HaMeR's, read in every camera
+and fused, as part of publication (`mamma_hands_entry.py` in the ExMR runtime).
+It is not MAMMA inference: keep it out of the MAMMA code identity and keep its
+switch, `hamer`, beside the request's `options` instead of in them, so that saved
+inference stays valid. Its own receipt in `<generation>/hands/` covers the models,
+code, landmarks and videos. SMPL-X stores fingers relative to the mean hand and
+HaMeR gives absolute rotations; `refine_pose` converts both ways. The setting is
+on by default; missing HaMeR files keep MAMMA's fingers with a Console message,
+and only an explicit CLI `--hamer` makes them required.
+
 MAMMA's SAM 2.1 input uses `mocap/mamma_sam_frames.py` to decode the already
 prepared video directly, without intermediate RGB PNGs or empty index files.
 Keep the same PIL resize, float64 pixel division into FP32 frame storage,
@@ -1267,7 +1277,7 @@ The app uses separate runtime profiles to maintain compatibility, with bounded b
 
 - GUI, people, controls and logging: `mocap/gui.py`, `workspace_ui.py`, `people_ui.py`, `character_ui.py`, `console_log.py`, `tooltips.py`; remembered window choices: `local_choices.py`.
 - Model selection and loading: `mocap/motion_tools.py`, `models.py`, `model_guide.py`; worker routing and runtimes: `worker.py`, `worker_progress.py`, `runtime_registry.py`, `compute_policy.py`.
-- MAMMA inputs/UI: `mocap/mamma_inputs.py`, `mamma_ui.py`; processing: `mamma_pipeline.py`, `mamma_camera.py`, `mamma_publish.py`, `mamma_body.py`; runtime/assets: `mamma_runtime.py`, `mamma_manager.py`, `mamma_models.py`, `installer/mamma-runtime-lock.json`, `tools/setup_mamma.py`. Follow [the native-build runbook](MAMMA_AGENT_SETUP.md) instead of guessing module build commands.
+- MAMMA inputs/UI: `mocap/mamma_inputs.py`, `mamma_ui.py`; processing: `mamma_pipeline.py`, `mamma_camera.py`, `mamma_hands.py`, `mamma_publish.py`, `mamma_body.py`; runtime/assets: `mamma_runtime.py`, `mamma_manager.py`, `mamma_models.py`, `installer/mamma-runtime-lock.json`, `tools/setup_mamma.py`. Follow [the native-build runbook](MAMMA_AGENT_SETUP.md) instead of guessing module build commands.
 - PromptHMR UI/pipeline: `mocap/prompthmr_ui.py`, `prompthmr_pipeline.py`, `prompthmr_cache.py`, `prompthmr_publish.py`, `prompthmr_scene.py`; runtime/assets: `prompthmr_runtime.py`, `prompthmr_manager.py`, `prompthmr_models.py`, `prompthmr_worker_boot.py`, `installer/prompthmr-runtime-lock.json`, `installer/prompthmr_adapters.py`, `installer/verify_prompthmr.py`, `tools/setup_prompthmr.py`. Follow the separate setup/verification steps above.
 - ViDiHand2: `mocap/first_person/` owns runtime configuration, tracking, arm IK, camera alignment and the saved rig. Check the regular workspace, Model Manager and native FBX when changing the take format. [ViDiHand2 verification guidance](#vidihand2-first-person-capture)
 - Project storage: `project_storage.py`, `project_workspace.py`, `project_save.py`; contact correction: `correction.py`, `contact_trajectory.py`, `contact_pose_plan.py`, `contact_arm_plan.py`, `body_contacts.py`, `stay_in_place.py`; manual timing and option tracks: `foot_contacts.py`, `option_tracks.py`, `footlock_editor.py`.

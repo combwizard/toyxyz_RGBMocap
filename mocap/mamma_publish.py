@@ -41,16 +41,23 @@ def publish(job,emit):
     source={**job['inputs'][0]['metadata'],**job['inputs'][0]};source['path']=str(Path(source['path']).resolve())
     media_link(Path(entries[0]['path']),group/'input.mp4')
     selected='corrected_initial' if job['correction_enabled'] else 'initial'
+    saved_options={**job['options'],'hamer':job.get('hamer',False)}
     common=dict(version=1,source=source,start=job['start'],end=job['start']+n/30,fps=30,frames=n,
         width=entries[0]['size'][0],height=entries[0]['size'][1],camera='static',stages={},
         timeline=dict(start=job['start'],step=1/30,frames=n),pipeline=dict(model='mamma',result=selected),
-        correction=job['correction'],mamma_options=job['options'],mamma_work=os.path.relpath(work,group),
+        correction=job['correction'],mamma_options=saved_options,mamma_work=os.path.relpath(work,group),
         mamma_clock_start=job.get('clock_start',0.),
         workspace_root=os.path.relpath(root,group))
     if job.get('interpolation'):
         common['interpolation'] = job['interpolation']
     atomic_json(group/'project.json',common)
     with BY_KEY['mamma_vertices'].path.open('rb') as f:D=pickle.load(f).cpu().numpy()
+    from . import mamma_hands
+    hands=None
+    if job.get('hamer',False):
+        absent=mamma_hands.missing()
+        if absent:emit('info',message='MAMMA HaMeR skipped; MAMMA fingers kept. Prepare in Model Manager: '+', '.join(absent))
+        else:hands=mamma_hands.prepare(job,work,entries,emit)
     prior={}
     try:prior={p['id']:p for p in json.loads((group/'people.json').read_text(encoding='utf-8'))['people']}
     except (OSError,ValueError,KeyError):pass
@@ -69,7 +76,7 @@ def publish(job,emit):
             with np.load(work/'landmarks/motion'/(e['id']+'.npz'),allow_pickle=False) as z:
                 if raw_id>=z['visibilities'].shape[1]:raise ValueError('MAMMA actor identity does not match its landmark/mask ID.')
                 seen|=(z['visibilities'][:,raw_id].max(axis=1)>.01)
-        runs=visible_runs(np.flatnonzero(seen),30,0,n)
+        runs=visible_runs(np.flatnonzero(seen),30,0,n);refined=None
         if not runs:continue
         person=dict(id=number,name=prior.get(number,{}).get('name',f'Person {number}'),
             color=prior.get(number,{}).get('color',person_color(number)),checked=prior.get(number,{}).get('checked',True),
@@ -80,6 +87,7 @@ def publish(job,emit):
             from . import mamma_body
             native=dict(raw_stat=file_stat(path),raw_source=path.relative_to(root).as_posix(),range=[first,end],
                 body_source=file_stat(BY_KEY['mamma_body'].path),adapter=sha256(Path(mamma_body.__file__)))
+            if hands:native['hands']=dict(source=file_stat(hands),code=sha256(Path(mamma_hands.__file__)))
             receipt=project/'mamma_source.json'
             reuse=False
             try:
@@ -101,7 +109,15 @@ def publish(job,emit):
                 entry=make_actor_body(BY_KEY['mamma_body'].path,beta,project)
                 state['mamma_body']=entry;atomic_json(project/'project.json',state)
                 body=model_for(project)
-                params=convert_motion(pose[first:end],beta,trans[first:end],body)
+                if hands and refined is None:
+                    rotations,weights=mamma_hands.load_hands(hands,len(entries),n)
+                    if raw_id>=weights.shape[2]:raise ValueError('MAMMA actor identity does not match its hand data.')
+                    means=[body.left_hand_mean.detach().numpy(),body.right_hand_mean.detach().numpy()]
+                    refined,share=mamma_hands.refine_pose(pose,means,rotations[:,:,raw_id],weights[:,:,raw_id])
+                    del rotations,weights
+                    counted=[int((share[seen,side]>.5).sum()) for side in range(2)]
+                    emit('info',message=f'MAMMA HaMeR, {person["name"]}: {counted[0]} left and {counted[1]} right of {int(seen.sum())} hand frames read from the cameras; the rest keep MAMMA fingers.')
+                params=convert_motion((pose if refined is None else refined)[first:end],beta,trans[first:end],body)
                 prob=contact_probabilities(body,beta[0],D,contacts[first:end])
                 confidence=torch.logit(torch.from_numpy(np.clip(prob,1e-6,1-1e-6)))
                 incam={k:v.clone() for k,v in params.items()}
@@ -148,7 +164,7 @@ def publish(job,emit):
     from .mamma_pipeline import validate_inputs
     validate_inputs(job)
     state=read(root);state['mamma_inputs']=job['inputs'];state['mamma_active_camera']=job.get('active_camera',0)
-    state['models']['mamma']['settings']=dict(result=selected,correction=job['correction'],mamma_options=job['options'])
+    state['models']['mamma']['settings']=dict(result=selected,correction=job['correction'],mamma_options=saved_options)
     atomic_json(root/'project.json',state)
     (group/'mamma_pending.json').unlink(missing_ok=True)
     emit('mamma_ready',project=str(projects[0]),group=str(group),root=str(root),result=selected)
