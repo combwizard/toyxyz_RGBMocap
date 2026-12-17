@@ -12,6 +12,38 @@ from .storage import atomic_json
 from .image_io import read_image, write_image
 
 
+def people_boxes(work,camera,index,shape):
+    """Padded box around everyone the masks show in one camera's frame, as x0, y0, x1, y1."""
+    h,w=shape;boxes=[]
+    for mask in (work/'clean-masks/motion'/camera/'masks').glob(f'mask_{index:04}_*.png'):
+        m=read_image(str(mask),0)
+        if m is None:raise ValueError('Unreadable camera exclusion mask.')
+        y,x=np.where(m>127)
+        if len(x):boxes.append((max(0,x.min()-18),max(0,y.min()-18),min(w,x.max()+19),min(h,y.max()+19)))
+    return boxes
+
+
+def background_share(boxes,shape):
+    """How much of the picture is left when the boxes are blacked out."""
+    left=np.ones(shape,bool)
+    for x0,y0,x1,y1 in boxes:left[y0:y1,x0:x1]=False
+    return float(left.mean())
+
+
+def background_frames(frames,first,share,enough=.35,apart=30):
+    """Up to three frames to read the fixed cameras from. share(f) is the background left in the worst camera.
+
+    The opening second or three serve when every camera sees the room in them. Someone who walks up to a
+    camera can fill its picture, and then the frames that show the most room anywhere in the trim are used.
+    """
+    usual=sorted(set((first,min(max(first+30,60),frames-1),min(max(first+60,90),frames-1))))
+    if all(share(f)>=enough for f in usual):return usual
+    picked=[]
+    for f in sorted((f for f in range(first,frames,10) if share(f)>=enough),key=lambda f:(-share(f),f)):
+        if len(picked)<3 and all(abs(f-p)>=apart for p in picked):picked.append(f)
+    return sorted(picked) if len(picked)>1 else usual
+
+
 def infer(work,job,emit):
     import cv2,torch,gc
     from .models import BY_KEY
@@ -31,18 +63,18 @@ def infer(work,job,emit):
     for f in sorted(set(min(frames-1,x) for x in (0,10,20,30))):
         if all(float(frame(e,f).mean())>20 for e in entries):first=f;break
     else:raise ValueError('The initial camera images are too dark for VGGT. Adjust the common trim.')
-    selected=sorted(set((first,min(max(first+30,60),frames-1),min(max(first+60,90),frames-1))))
+    from functools import lru_cache
+    shapes={e['id']:(int(e['size'][1]),int(e['size'][0])) for e in entries}
+    @lru_cache(None)
+    def share(f):return min(background_share(people_boxes(work,c,f,shape),shape) for c,shape in shapes.items())
+    selected=background_frames(frames,first,share)
     images_dir=work/'camera-images';images_dir.mkdir(exist_ok=True)
     paths=[];sizes=[];camera_ids=[]
     for f in selected:
         for c,entry in enumerate(entries):
             im=frame(entry,f);h,w=im.shape[:2]
             if not .5<=h/w<=2:raise ValueError('VGGT camera calibration currently requires image aspect ratios between 1:2 and 2:1.')
-            for mask in (work/'clean-masks/motion'/entry['id']/'masks').glob(f'mask_{f:04}_*.png'):
-                m=read_image(str(mask),0)
-                if m is None:raise ValueError('Unreadable camera exclusion mask.')
-                y,x=np.where(m>127)
-                if len(x):im[max(0,y.min()-18):min(h,y.max()+19),max(0,x.min()-18):min(w,x.max()+19)]=0
+            for x0,y0,x1,y1 in people_boxes(work,entry['id'],f,(h,w)):im[y0:y1,x0:x1]=0
             path=images_dir/f'{f:06}-{c}.png'
             if not write_image(str(path),im):raise OSError('Cannot prepare a VGGT input image.')
             paths.append(str(path));sizes.append((w,h,_balanced_target_shape(h/w,512,16)));camera_ids.append(c)

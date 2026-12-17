@@ -63,6 +63,10 @@ def main():
                     background=read_image(work/'camera-images'/f'{frame:06}-{ci}.png')
                     if background is None or background.shape!=im.shape:raise ValueError('Invalid GeoCalib background sample.')
                     mask=(background.max(-1)>0).astype('float32')
+                    if mask.mean()<.05:
+                        # GeoCalib cannot solve a picture the people fill. The consensus counts it as rejected.
+                        observations.append(dict(camera=c['id'],frame=frame,up_saved_world=None,up_camera=None,uncertainty_radians={},background_fraction=float(mask.mean())))
+                        done+=1;continue
                     tensor=torch.from_numpy(im[...,::-1].copy()).permute(2,0,1).float().cuda()/255
                     active=model.image_processor(torch.from_numpy(mask).cuda()[None,None])['image']
                     result=model.calibrate(tensor,priors={'focal':tensor.new_tensor(float(c['intrinsics'][1][1]))})

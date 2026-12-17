@@ -320,6 +320,11 @@ The camera rotations carry these directions into one common world. A
 camera-balanced spherical estimate rejects unreliable or conflicting samples.
 This does not guarantee that every background provides reliable gravity.
 
+Both steps read up to three frames of the trim, normally at its start and two and three
+seconds in. When people cover more than about two thirds of any camera's picture in one
+of them, for example while walking close past it, the frames that show the most background
+anywhere in the trim are used instead.
+
 The resulting vertical axis aligns the camera world **before MAMMA 3D fitting**.
 There is no additional GeoCalib rotation after fitting and no automatic fallback
 to a head-to-foot vertical axis. If background gravity cannot be estimated

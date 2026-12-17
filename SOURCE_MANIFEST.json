@@ -191,8 +191,8 @@
     },
     {
       "path": "docs/MAMMA.md",
-      "bytes": 29982,
-      "sha256": "c085d6f130258ee5f86681ca4c1319d2384ca62d4afc10dc5a30e60e5547b0d6"
+      "bytes": 30294,
+      "sha256": "98f25364879619e19452613cea46cdcd291387a4c91ef5311f27e42f6fa6a68f"
     },
     {
       "path": "docs/MAMMA_AGENT_SETUP.md",
@@ -1746,8 +1746,8 @@
     },
     {
       "path": "mocap/mamma_camera.py",
-      "bytes": 8848,
-      "sha256": "b050f74ad52a1ee344c02f248ef65c9f51031dda6c09dad849b1ae5d5d76a9a0"
+      "bytes": 10311,
+      "sha256": "156070f3c419d48e29987a3003ebefd15f792b1cda657071609ba59215046ea0"
     },
     {
       "path": "mocap/mamma_gravity.py",
@@ -1756,8 +1756,8 @@
     },
     {
       "path": "mocap/mamma_gravity_worker.py",
-      "bytes": 5872,
-      "sha256": "73e02c5efe9a6d3659218e938caddadd2229eff7f534354311ee8c1de27aadba"
+      "bytes": 6240,
+      "sha256": "8f0bcd91387940a7bdf90a2e1f8be8ac535bfb1925e61d90554f0ed24f40408d"
     },
     {
       "path": "mocap/mamma_hands.py",
@@ -2583,6 +2583,11 @@
       "path": "tests/test_local_choices.py",
       "bytes": 16307,
       "sha256": "5a4e01ded21ff0a5ac89b738d4634a3c0f343f09fa6413e1f79f3871a74169a5"
+    },
+    {
+      "path": "tests/test_mamma_camera.py",
+      "bytes": 2075,
+      "sha256": "62709400248bd7fb9ab7395f7fd91737b484db364d473401aae86c391f77bb25"
     },
     {
       "path": "tests/test_mamma_hands.py",
